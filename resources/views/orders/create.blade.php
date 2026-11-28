@@ -1493,6 +1493,9 @@
             const url = "{{ route('orders.store') }}";
             $('.alert').alert('close');
 
+            $('#btn-order').attr('disabled', true);
+            $('#btn-order span').text('Menyimpan...');
+
             const alert = `
                         <div class="alert alert-warning alert-dismissible">
                           <a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>
@@ -1577,6 +1580,8 @@
                     $('#alert-container').html(
                         alert
                         ); // Ganti '#alert-container' dengan ID dari elemen tempat Anda ingin menampilkan alert
+                    $('#btn-order').removeAttr('disabled');
+                    $('#btn-order span').text('Simpan');
                 }
             });
 

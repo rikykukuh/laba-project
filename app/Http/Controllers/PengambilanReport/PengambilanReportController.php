@@ -76,19 +76,35 @@ class PengambilanReportController extends Controller
             ->addColumn('diskon', function ($order) {
                 return $order->discount ?? 0;
             })
-            ->addColumn('adjustment', function ($order) {
-                $adjIn = Payment::where('order_id', $order->id)
-                    ->where('payment_type', Payment::TYPE_ADJUSTMENT_IN)
-                    ->sum('value');
-                $adjOut = Payment::where('order_id', $order->id)
-                    ->where('payment_type', Payment::TYPE_ADJUSTMENT_OUT)
-                    ->sum('value');
-                return $adjIn - $adjOut;
-            })
-            ->addColumn('tanggal_adjustment', function ($order) {
+            ->addColumn('adjustment_1', function ($order) {
                 $adj = Payment::where('order_id', $order->id)
                     ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
-                    ->orderBy('created_at', 'desc')
+                    ->orderBy('id', 'asc')
+                    ->first();
+                if (!$adj) return 0;
+                return $adj->payment_type == Payment::TYPE_ADJUSTMENT_IN ? $adj->value : -$adj->value;
+            })
+            ->addColumn('tanggal_adjustment_1', function ($order) {
+                $adj = Payment::where('order_id', $order->id)
+                    ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
+                    ->orderBy('id', 'asc')
+                    ->first();
+                return $adj ? Carbon::parse($adj->created_at)->format('d-m-Y H:i') : '-';
+            })
+            ->addColumn('adjustment_2', function ($order) {
+                $adj = Payment::where('order_id', $order->id)
+                    ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
+                    ->orderBy('id', 'asc')
+                    ->skip(1)
+                    ->first();
+                if (!$adj) return 0;
+                return $adj->payment_type == Payment::TYPE_ADJUSTMENT_IN ? $adj->value : -$adj->value;
+            })
+            ->addColumn('tanggal_adjustment_2', function ($order) {
+                $adj = Payment::where('order_id', $order->id)
+                    ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
+                    ->orderBy('id', 'asc')
+                    ->skip(1)
                     ->first();
                 return $adj ? Carbon::parse($adj->created_at)->format('d-m-Y H:i') : '-';
             })
@@ -191,8 +207,10 @@ class PengambilanReportController extends Controller
                 'Nomor Bon',
                 'Total Reparasi',
                 'Diskon',
-                'Adjustment',
-                'Tanggal Adjustment',
+                'Adjustment 1',
+                'Tanggal Adj 1',
+                'Adjustment 2',
+                'Tanggal Adj 2',
                 'Total Akhir',
                 'DP',
                 'DP Split',
@@ -211,6 +229,15 @@ class PengambilanReportController extends Controller
                     ->sum('value');
                 $adjustment = $adjIn - $adjOut;
 
+                $adjPayments = Payment::where('order_id', $order->id)
+                    ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
+                    ->orderBy('id', 'asc')
+                    ->get();
+                $adj1 = $adjPayments->get(0);
+                $adj2 = $adjPayments->get(1);
+                $adj1Val = $adj1 ? ($adj1->payment_type == Payment::TYPE_ADJUSTMENT_IN ? $adj1->value : -$adj1->value) : 0;
+                $adj2Val = $adj2 ? ($adj2->payment_type == Payment::TYPE_ADJUSTMENT_IN ? $adj2->value : -$adj2->value) : 0;
+
                 $dp = Payment::where('order_id', $order->id)
                     ->where('payment_type', Payment::TYPE_DP)
                     ->orderBy('created_at', 'asc')
@@ -222,10 +249,6 @@ class PengambilanReportController extends Controller
                     ->where('payment_type', Payment::TYPE_LUNAS)
                     ->orderBy('created_at', 'asc')
                     ->first();
-                $adj = Payment::where('order_id', $order->id)
-                    ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
-                    ->orderBy('created_at', 'desc')
-                    ->first();
 
                 fputcsv($file, [
                     $index + 1,
@@ -234,8 +257,10 @@ class PengambilanReportController extends Controller
                     $order->number_ticket ?? '-',
                     $order->bruto ?? 0,
                     $order->discount ?? 0,
-                    $adjustment,
-                    $adj ? Carbon::parse($adj->created_at)->format('d-m-Y H:i') : '-',
+                    $adj1Val,
+                    $adj1 ? Carbon::parse($adj1->created_at)->format('d-m-Y H:i') : '-',
+                    $adj2Val,
+                    $adj2 ? Carbon::parse($adj2->created_at)->format('d-m-Y H:i') : '-',
                     ($order->bruto - $order->discount) + $adjustment,
                     $dp->value ?? 0,
                     $dpSplit,
@@ -295,8 +320,10 @@ class PengambilanReportController extends Controller
             echo '<th>Nomor Bon</th>';
             echo '<th>Total Reparasi</th>';
             echo '<th>Diskon</th>';
-            echo '<th>Adjustment</th>';
-            echo '<th>Tanggal Adjustment</th>';
+            echo '<th>Adjustment 1</th>';
+            echo '<th>Tanggal Adj 1</th>';
+            echo '<th>Adjustment 2</th>';
+            echo '<th>Tanggal Adj 2</th>';
             echo '<th>Total Akhir</th>';
             echo '<th>DP</th>';
             echo '<th>DP Split</th>';
@@ -315,6 +342,15 @@ class PengambilanReportController extends Controller
                     ->sum('value');
                 $adjustment = $adjIn - $adjOut;
 
+                $adjPayments = Payment::where('order_id', $order->id)
+                    ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
+                    ->orderBy('id', 'asc')
+                    ->get();
+                $adj1 = $adjPayments->get(0);
+                $adj2 = $adjPayments->get(1);
+                $adj1Val = $adj1 ? ($adj1->payment_type == Payment::TYPE_ADJUSTMENT_IN ? $adj1->value : -$adj1->value) : 0;
+                $adj2Val = $adj2 ? ($adj2->payment_type == Payment::TYPE_ADJUSTMENT_IN ? $adj2->value : -$adj2->value) : 0;
+
                 $dp = Payment::where('order_id', $order->id)
                     ->where('payment_type', Payment::TYPE_DP)
                     ->orderBy('created_at', 'asc')
@@ -326,10 +362,6 @@ class PengambilanReportController extends Controller
                     ->where('payment_type', Payment::TYPE_LUNAS)
                     ->orderBy('created_at', 'asc')
                     ->first();
-                $adj = Payment::where('order_id', $order->id)
-                    ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
-                    ->orderBy('created_at', 'desc')
-                    ->first();
 
                 echo '<tr>';
                 echo '<td>' . ($index + 1) . '</td>';
@@ -338,8 +370,10 @@ class PengambilanReportController extends Controller
                 echo '<td>' . htmlspecialchars($order->number_ticket ?? '-') . '</td>';
                 echo '<td>' . ($order->bruto ?? 0) . '</td>';
                 echo '<td>' . ($order->discount ?? 0) . '</td>';
-                echo '<td>' . $adjustment . '</td>';
-                echo '<td>' . ($adj ? Carbon::parse($adj->created_at)->format('d-m-Y H:i') : '-') . '</td>';
+                echo '<td>' . $adj1Val . '</td>';
+                echo '<td>' . ($adj1 ? Carbon::parse($adj1->created_at)->format('d-m-Y H:i') : '-') . '</td>';
+                echo '<td>' . $adj2Val . '</td>';
+                echo '<td>' . ($adj2 ? Carbon::parse($adj2->created_at)->format('d-m-Y H:i') : '-') . '</td>';
                 echo '<td>' . (($order->bruto - $order->discount) + $adjustment) . '</td>';
                 echo '<td>' . ($dp->value ?? 0) . '</td>';
                 echo '<td>' . $dpSplit . '</td>';

@@ -1489,6 +1489,70 @@ class OrderController extends Controller
         }
     }
 
+    public function storeAdjustment(Request $request, Order $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'adjustment_type' => 'required|in:in,out',
+            'adjustment_amount' => 'required|string',
+            'payment_method_id' => 'required|integer|exists:payment_methods,id',
+            'payment_merchant_id' => 'nullable|integer|exists:payment_merchants,id',
+        ]);
+
+        $adjustmentAmount = (int) str_replace('.', '', $validated['adjustment_amount']);
+
+        if ($adjustmentAmount <= 0) {
+            return response()->json(['message' => 'Nominal adjustment harus lebih dari 0.'], 422);
+        }
+
+        $adjustmentCount = Payment::where('order_id', $order->id)
+            ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
+            ->count();
+
+        if ($adjustmentCount >= 2) {
+            return response()->json(['message' => 'Maksimal 2 adjustment per order.'], 422);
+        }
+
+        $paymentMerchantId = $validated['payment_merchant_id'] ?? null;
+        if ($paymentMerchantId && !PaymentMerchant::where('id', $paymentMerchantId)
+            ->where('payment_method_id', $validated['payment_method_id'])
+            ->exists()) {
+            return response()->json([
+                'message' => 'Penyedia pembayaran tidak sesuai dengan metode pembayaran.',
+            ], 422);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $paymentType = $validated['adjustment_type'] === 'in'
+                ? Payment::TYPE_ADJUSTMENT_IN
+                : Payment::TYPE_ADJUSTMENT_OUT;
+
+            Payment::create([
+                'order_id' => $order->id,
+                'payment_type' => $paymentType,
+                'value' => $adjustmentAmount,
+                'payment_method_id' => (int) $validated['payment_method_id'],
+                'payment_merchant_id' => $paymentMerchantId,
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'message' => 'Adjustment berhasil disimpan.',
+                'adjustment_count' => $adjustmentCount + 1,
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Error store adjustment', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json(['message' => 'Adjustment tidak berhasil disimpan.'], 500);
+        }
+    }
+
     private function prepareOrderData($request)
     {
         $config = Config::find(1);

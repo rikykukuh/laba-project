@@ -97,8 +97,10 @@
                             <th>Total Reparasi</th>
                             <th>Diskon</th>
                             <th>Total Akhir</th>
-                            <th>Adjustment</th>
-                            <th>Tgl Adjustment</th>
+                            <th>Adjustment 1</th>
+                            <th>Tgl Adj 1</th>
+                            <th>Adjustment 2</th>
+                            <th>Tgl Adj 2</th>
                             <th>DP</th>
                             <th>DP Split</th>
                             <th>Tgl DP</th>
@@ -203,8 +205,8 @@
                             }
                         },
                         {
-                            data: 'adjustment',
-                            name: 'adjustment',
+                            data: 'adjustment_1',
+                            name: 'adjustment_1',
                             orderable: false,
                             searchable: false,
                             render: function (data) {
@@ -213,10 +215,25 @@
                                 } else if (data < 0) {
                                     return '<span class="text-red">' + formatRupiah(data) + '</span>';
                                 }
-                                return formatRupiah(0);
+                                return '-';
                             }
                         },
-                        { data: 'tanggal_adjustment', name: 'tanggal_adjustment', orderable: false, searchable: false },
+                        { data: 'tanggal_adjustment_1', name: 'tanggal_adjustment_1', orderable: false, searchable: false },
+                        {
+                            data: 'adjustment_2',
+                            name: 'adjustment_2',
+                            orderable: false,
+                            searchable: false,
+                            render: function (data) {
+                                if (data > 0) {
+                                    return '<span class="text-green">+' + formatRupiah(data) + '</span>';
+                                } else if (data < 0) {
+                                    return '<span class="text-red">' + formatRupiah(data) + '</span>';
+                                }
+                                return '-';
+                            }
+                        },
+                        { data: 'tanggal_adjustment_2', name: 'tanggal_adjustment_2', orderable: false, searchable: false },
                         {
                             data: 'dp',
                             name: 'dp',

@@ -835,6 +835,7 @@
 
         @php
             $adjustmentPayments = $payments->whereIn('payment_type', [3, 4]);
+            $adjustmentCount = $adjustmentPayments->count();
         @endphp
         @foreach ($adjustmentPayments as $adjPayment)
         <div class="col-md-12 total-items">
@@ -1036,6 +1037,11 @@
 
                 <!-- Status Buttons with Spacing -->
                 <div class="btn-group" style="margin-right: 15px;margin-top: 10px;margin-bottom: 10px;">
+                    <button type="button" class="btn bg-yellow" id="btn-adjustment" data-toggle="modal"
+                        data-target="#modal-adjustment" style="margin-right: 5px;"
+                        {{ $adjustmentCount >= 2 ? 'disabled' : '' }}>
+                        <i class="glyphicon glyphicon-pencil"></i> Adjustment
+                    </button>
                     <button type="button" class="btn bg-orange" id="btn-cancel" onclick="setStatus('cancel')"
                         style="margin-right: 5px;">
                         <i class="glyphicon glyphicon-remove"></i> Cancel
@@ -1193,6 +1199,12 @@
                     style="display:inline-block; border-left: 1px solid black; height: 30px; margin: auto 15px;"></div>
                 &nbsp;
 
+                <button type="button" class="btn bg-yellow" id="btn-adjustment-desktop"
+                    style="margin-left: 15px;margin-top: -20px;" data-toggle="modal" data-target="#modal-adjustment"
+                    {{ $adjustmentCount >= 2 ? 'disabled' : '' }}>
+                    <i class="glyphicon glyphicon-pencil"></i>
+                    <span>Adjustment</span>
+                </button>
                 <button type="button" class="btn bg-orange" id="btn-cancel"
                     style="margin-left: 15px;margin-top: -20px;" onclick="setStatus('cancel')">
                     <i class="glyphicon glyphicon-remove"></i>
@@ -1377,6 +1389,67 @@
                     <div class="modal-footer">
                         <button type="button" class="btn btn-default margin-r-5" data-dismiss="modal">Batalkan</button>
                         <button type="submit" class="btn bg-green" id="btn-submit-lunas">Lunas</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-adjustment" class="modal fade" role="dialog" data-keyboard="false" data-backdrop="static">
+        <div class="modal-dialog modal-md">
+            <form id="adjustment-form" action="{{ route('orders.adjustment.store', $order->id) }}" method="post"
+                onsubmit="adjustmentFormSubmit(event)" autocomplete="off">
+                {{ csrf_field() }}
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal">&times;</button>
+                        <h4 class="modal-title">Form Adjustment</h4>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="adj_adjustment_type">Tipe Adjustment: <small
+                                            class="text-danger">*</small></label>
+                                    <select class="form-control" id="adj_adjustment_type" name="adjustment_type" required>
+                                        <option value="">- Pilih -</option>
+                                        <option value="in">Biaya Tambah (+)</option>
+                                        <option value="out">Pengurangan Harga (-)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="adj_adjustment_amount">Nominal Adjustment: <small
+                                            class="text-danger">*</small></label>
+                                    <input type="text" class="form-control" id="adj_adjustment_amount"
+                                        name="adjustment_amount" placeholder="0" oninput="formatRupiah(this)" required>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="adj_payment_method">Metode Pembayaran: <small
+                                    class="text-danger">*</small></label>
+                            <select class="form-control" id="adj_payment_method" name="payment_method_id" required>
+                                @foreach ($payment_methods as $payment_method)
+                                    <option value="{{ $payment_method->id }}">{{ $payment_method->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="adj_payment_merchant">Penyedia Pembayaran:</label>
+                            <select class="form-control" id="adj_payment_merchant" name="payment_merchant_id">
+                                <option value="">Tidak ada penyedia / pilih opsional</option>
+                                @foreach ($payment_merchants->where('payment_method_id', $payment_methods->first()->id) as $payment_merchant)
+                                    <option value="{{ $payment_merchant->id }}">{{ $payment_merchant->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <p class="help-block">Maksimal 2 adjustment per order.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default margin-r-5" data-dismiss="modal">Batalkan</button>
+                        <button type="submit" class="btn bg-purple" id="btn-submit-adjustment">Simpan Adjustment</button>
                     </div>
                 </div>
             </form>
@@ -1705,6 +1778,10 @@
 
         $('#payment_method_second').on('change', function() {
             syncPaymentMerchant('#payment_method_second', '#payment_merchant_second');
+        });
+
+        $('#adj_payment_method').on('change', function() {
+            syncPaymentMerchant('#adj_payment_method', '#adj_payment_merchant');
         });
 
         $(document).on('change', '.adjustment-method-select', function() {
@@ -2168,6 +2245,9 @@
                     estimate_service_done,
                     estimate_take_item
                 };
+
+                $('#btn-cancel, #btn-failed, #btn-ready').attr('disabled', true);
+
                 $.ajax({
                     url: "{{ route('orders.status', $order->id) }}",
                     method: 'PUT',
@@ -2203,6 +2283,7 @@
                             </div>
                         `;
                         $('#alert-container').html(alert);
+                        $('#btn-cancel, #btn-failed, #btn-ready').removeAttr('disabled');
                     }
                 });
 
@@ -2210,6 +2291,71 @@
                     scrollTop: $("#alert-container").offset().top - 125
                 }, 1000);
             }
+        }
+
+        function adjustmentFormSubmit(event) {
+            event.preventDefault();
+
+            const adjustmentType = $('#adj_adjustment_type').val();
+            const adjustmentAmount = $('#adj_adjustment_amount').val();
+            const paymentMethodId = $('#adj_payment_method').val();
+            const paymentMerchantId = $('#adj_payment_merchant').val();
+
+            if (!adjustmentType) {
+                showAlert('danger', 'Pilih tipe adjustment terlebih dahulu.');
+                return;
+            }
+
+            const amountInt = parseInt((adjustmentAmount || '').replace(/\./g, ''), 10) || 0;
+            if (amountInt <= 0) {
+                showAlert('danger', 'Nominal adjustment harus lebih dari 0.');
+                return;
+            }
+
+            const data = {
+                adjustment_type: adjustmentType,
+                adjustment_amount: adjustmentAmount,
+                payment_method_id: paymentMethodId,
+                payment_merchant_id: paymentMerchantId,
+                _token: $('meta[name="csrf-token"]').attr('content'),
+            };
+
+            $('#btn-submit-adjustment').attr('disabled', true).text('Menyimpan...');
+
+            $.ajax({
+                url: $('#adjustment-form').attr('action'),
+                method: 'POST',
+                data,
+                success: function(response) {
+                    showAlert('success', response.message || 'Adjustment berhasil disimpan!');
+                    $('#modal-adjustment').modal('hide');
+
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1500);
+                },
+                error: function(xhr) {
+                    const message = xhr.responseJSON && xhr.responseJSON.message
+                        ? xhr.responseJSON.message
+                        : 'Adjustment tidak berhasil disimpan.';
+                    showAlert('danger', message);
+                    $('#btn-submit-adjustment').removeAttr('disabled').text('Simpan Adjustment');
+                }
+            });
+
+            $('html, body').animate({
+                scrollTop: $("#alert-container").offset().top - 125
+            }, 1000);
+        }
+
+        function showAlert(type, message) {
+            const alert = `
+                <div class="alert alert-${type} alert-dismissible">
+                  <a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>
+                  <strong>${type === 'success' ? 'Sukses!' : 'Oops!'}</strong> ${message}
+                </div>
+            `;
+            $('#alert-container').html(alert);
         }
 
         function lunasItemForm(event) {
@@ -2237,7 +2383,7 @@
                 return;
             }
 
-            $('#btn-submit-lunas').attr('disabled', true);
+            $('#btn-submit-lunas').attr('disabled', true).text('Memproses...');
 
             $.ajax({
                 url: $('#lunas-item-form').attr('action'),
@@ -2279,7 +2425,7 @@
                         </div>
                     `;
                     $('#alert-container').html(alert);
-                    $('#btn-submit-lunas').removeAttr('disabled');
+                    $('#btn-submit-lunas').removeAttr('disabled').text('Lunas');
                 }
             });
 
@@ -2507,6 +2653,11 @@
                 existing_adjustments: existingAdjustments,
             };
 
+            $('#btn-ambil, #btn-simpan').attr('disabled', true);
+            const originalBtnText = picked_by.length > 0 ? 'Ambil' : 'Simpan';
+            $('#btn-ambil').text('Memproses...');
+            $('#btn-simpan span').text('Menyimpan...');
+
             $.ajax({
                 url: $('#pickup-item-form').attr('action'),
                 method: 'PUT',
@@ -2563,6 +2714,9 @@
                     $('#alert-container').html(
                         alert
                     );
+                    $('#btn-ambil, #btn-simpan').removeAttr('disabled');
+                    $('#btn-ambil').text(originalBtnText);
+                    $('#btn-simpan span').text('Simpan');
                 }
             });
 

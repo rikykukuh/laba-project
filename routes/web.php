@@ -135,6 +135,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/orders/lunas/{id}', 'App\Http\Controllers\Order\OrderController@setLunas')->name('orders.lunas');
     Route::put('/orders/complain/{id}','App\Http\Controllers\Order\OrderController@complain')->name('orders.complain');
     Route::get('/orders/get-complain/{id}', 'App\Http\Controllers\Order\OrderController@getComplainId');
+    Route::post('/orders/{order}/adjustment', 'App\Http\Controllers\Order\OrderController@storeAdjustment')->name('orders.adjustment.store');
     
    
     Route::delete('/orders/item/photo/', 'App\Http\Controllers\Order\OrderController@destroyItemPhoto')->name('orders.item-photo');
