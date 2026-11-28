@@ -13,6 +13,12 @@ class Payment extends Model
 {
     use HasFactory, SoftDeletes;
 
+    const TYPE_DP = 0;
+    const TYPE_LUNAS = 1;
+    const TYPE_SPLIT_DP = 2;
+    const TYPE_ADJUSTMENT_IN = 3;
+    const TYPE_ADJUSTMENT_OUT = 4;
+
     protected $fillable = [
         'order_id',
         'payment_method_id',

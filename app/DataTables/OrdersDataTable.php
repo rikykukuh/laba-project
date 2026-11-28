@@ -233,9 +233,6 @@ class OrdersDataTable extends DataTable
                 $btn .= '</ul></div>';
                 $btn .= '<a class="btn btn-primary btn-sm" style="margin:5px auto;" href="'.route('orders.show', $order->id).'"><i class="fa fa-eye"></i></a>';
                 $btn .= '<a class="btn bg-purple btn-sm" style="margin:5px;" href="'.route('orders.print-tasks', $order->id).'" target="_blank" title="Print Tugas Semua Barang"><i class="fa fa-tags"></i></a>';
-                if (Auth::user()->can('root-dev')) {
-                    $btn .= '<button class="btn btn-danger btn-sm btn-delete" data-toggle="modal" data-target="#modal-delete" data-order-id="'.$order->id.'"><i class="fa fa-trash"></i></button>';
-                }
                 $btn .= '<button class="btn btn-warning btn-sm"
                             data-toggle="modal"
                             data-target="#modal-complain"

@@ -66,7 +66,7 @@
 
         th {
             height: 6mm;
-            font-size: 8pt;
+            font-size: 7pt;
             line-height: 1.1;
         }
 
@@ -85,7 +85,7 @@
             height: 5mm;
             padding-top: 0.4mm;
             padding-bottom: 0.4mm;
-            font-size: 7pt !important;
+            font-size: 9pt !important;
             font-weight: bold;
             line-height: 1.1;
         }
@@ -95,7 +95,7 @@
             padding: 1.5mm;
             text-align: left;
             vertical-align: top;
-            font-size: 9pt;
+            font-size: 12pt;
             line-height: 1.2;
         }
 
@@ -105,7 +105,7 @@
             bottom: 2.5mm;
             padding-left: 0.7mm;
             background: #fff;
-            font-size: 7pt;
+            font-size: 9pt;
             font-weight: normal;
             line-height: 1;
         }
@@ -299,9 +299,9 @@
         <div class="label">
             <table>
                 <colgroup>
-                    <col style="width: 30%;">
-                    <col style="width: 40%;">
-                    <col style="width: 30%;">
+                    <col style="width: 28%;">
+                    <col style="width: 28%;">
+                    <col style="width: 44%;">
                 </colgroup>
                 <thead>
                     <tr>
@@ -317,7 +317,7 @@
                         <td>{{ $label['receiver'] }}</td>
                     </tr>
                     <tr class="note-row">
-                        <td colspan="3"><strong>Keterangan:</strong><br>{{ $label['item']->note ?: '-' }}</td>
+                        <td colspan="3">{{ $label['item']->note ?: '-' }}</td>
                     </tr>
                 </tbody>
             </table>

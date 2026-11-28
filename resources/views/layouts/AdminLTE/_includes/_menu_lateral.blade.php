@@ -85,6 +85,13 @@
 						</a>
 					</li>
 
+					<li class="{{ request()->is('laporan/pengambilan*') ? 'active' : '' }}">
+						<a href="{{ route('laporan.pengambilan') }}" title="Laporan Pengambilan">
+							<i class="fa fa-handshake-o"></i>
+							<span>Pengambilan</span>
+						</a>
+					</li>
+
                 </ul>
             </li>
             @endif

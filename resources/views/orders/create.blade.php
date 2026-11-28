@@ -426,7 +426,7 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="amount_payment">Nominal Pembayran: <small class="text-danger">*</small></label>
+                        <label for="amount_payment">Nominal Pembayaran: <small class="text-danger">*</small></label>
                         <input type="text" class="form-control" name="amount_payment" id="amount_payment" required>
                     </div>
                     <div class="custom-control custom-switch">
@@ -463,7 +463,7 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="split_amount_payment">Nominal Pembayran: <small class="text-danger">*</small></label>
+                        <label for="split_amount_payment">Nominal Pembayaran: <small class="text-danger">*</small></label>
                         <input type="text" class="form-control" name="split_amount_payment" id="split_amount_payment" required>
                     </div>
                 </div>

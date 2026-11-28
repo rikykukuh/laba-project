@@ -167,9 +167,10 @@
                                         <th>Nomor</th>
                                         <th>Nomer BON</th>
                                         <th>Tanggal Pembayaran</th>
+                                        <th>Tipe Payment</th>
                                         <th>Payment Method</th>
                                         <th>Payment Merchant</th>
-                                        <th>Nominal Pemabayaran</th>
+                                        <th>Nominal</th>
                                         <th>Status Bon</th>
                                     </tr>
                                 </thead>
@@ -288,14 +289,28 @@
                                 return formattedDate;
                             }
                         },
+                        { 
+                            data: 'payment_type_label', 
+                            name: 'payment_type',
+                            orderable: true,
+                            render: function(data, type, row) {
+                                let badgeClass = 'label-default';
+                                if (row.payment_type == 0) badgeClass = 'label-info';
+                                else if (row.payment_type == 1) badgeClass = 'label-success';
+                                else if (row.payment_type == 2) badgeClass = 'label-warning';
+                                else if (row.payment_type == 3) badgeClass = 'label-success';
+                                else if (row.payment_type == 4) badgeClass = 'label-danger';
+                                return `<span class="label ${badgeClass}">${data}</span>`;
+                            }
+                        },
                         { data: 'payment_method_name', name: 'payment_method_name' },
                         { data: 'payment_merchant_name', name: 'payment_merchant_name' },
                         { 
-                            data: 'payment_amount', 
-                            name: 'payment_amount',
+                            data: 'total_amount', 
+                            name: 'total_amount',
                             render: function(data, type, row) {
                                 if (row.order_status === 'CANCEL') {
-                                    return formatRupiah(0); // atau 'Rp 0'
+                                    return formatRupiah(0);
                                 }
                                 return formatRupiah(data);
                             }

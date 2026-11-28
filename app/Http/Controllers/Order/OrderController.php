@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Order;
 use App\DataTables\OrdersDataTable;
 use App\Http\Controllers\Controller;
 
-
 use App\Models\City;
 use App\Models\Config;
 use App\Models\Customer;
@@ -308,7 +307,7 @@ class OrderController extends Controller
         
         $amount_payment = $request->amount_payment;
         $split_amount_payment = $request->split_amount_payment;
-        $dp = $request->amount_payment + $request->split_amount_payment;
+        $dp = $amount_payment + $split_amount_payment;
         $kekurangan = $request->total - $dp;
         $total = $request->total;
         $discount = $request->discount;
@@ -320,6 +319,10 @@ class OrderController extends Controller
         $address = $request->address;
         $link_map_address = $request->link_map_address;
         $driver_id = $request->driver_id;
+        $payment_method_id = $request->payment_method ?: null;
+        $payment_merchant_id = $request->payment_merchant ?: null;
+        $split_payment_method_id = $request->split_payment_method ?: null;
+        $split_payment_merchant_id = $request->split_payment_merchant ?: null;
         $estimate_take_item = Carbon::parse($request->estimate_take_item);
 
         // selalu 1 hari sebelum
@@ -327,172 +330,188 @@ class OrderController extends Controller
 
         $vat = calculate_included_vat($netto, $config->vat);
 
-        $order = Order::create([
-            'bruto' => $total,
-            'discount' => $discount,
-            'netto' => $netto,
-            'vat' => $vat,
-            'total' => $netto - $vat,
-            'uang_muka' => $dp,
-            'status' => 'DIPROSES',
-            'sisa_pembayaran' => $kekurangan,
-            'customer_id' => $customer_id,
-            'created_by' => auth()->user()->id,
-            'transaction_type' => 0,
-            'site_id' => $site_id,
-            'estimate_service_done' => $estimate_service_done,
-            'estimate_take_item' => $estimate_take_item,
-            'note' => $note,
-            'address'=> $address,
-            'is_delivery'=> $is_delivery,
-            'link_map_address'=> $link_map_address,
-            'driver_id'=> $driver_id
+        try {
+            DB::beginTransaction();
 
-            // 'name' => $random_string,
-            // 'payment' => rand(1000, 100000),
-            // 'due_date' => now(),
-            // 'picked_by' => $request->picked_by,
-            // 'picked_at' => date('Y-m-d H:i:s', strtotime($request->picked_at)),
-        ]);
-
-        // dd($order);
-
-        $number_ticket = Site::nextTicketNumber($site_id);
-        $order->update(['number_ticket' => $number_ticket]);
-
-        for ($i = 0; $i < count($items); $i++) {
-            $totalItem = $items[$i]['biaya'];
-            $discountItem = $items[$i]['discount_item'];
-
-            if($discountItem > 100) {
-                $total_discount_item = (int) $items[$i]['discount_item'];
-            } else {
-                $total_discount_item = $totalItem * ($discountItem / 100);
-            }
-
-            $nettoItem = $totalItem - $total_discount_item;
-            $vatItem = calculate_included_vat($nettoItem, $config->vat);
-
-            $order_item = OrderItem::create([
-                'order_id' => $order->id,
-                'product_id' => $items[$i]['type'],
-                'bruto' => $totalItem,
-                'discount' => $discountItem,
-                'netto' => $nettoItem,
-                'vat' => $vatItem,
-                'total' => $nettoItem - $vatItem,
-                'note' => $items[$i]['keterangan'],
+            $order = Order::create([
+                'bruto' => $total,
+                'discount' => $discount,
+                'netto' => $netto,
+                'vat' => $vat,
+                'total' => $netto - $vat,
+                'uang_muka' => $dp,
+                'status' => 'DIPROSES',
+                'sisa_pembayaran' => $kekurangan,
+                'customer_id' => $customer_id,
+                'created_by' => auth()->user()->id,
                 'transaction_type' => 0,
-                'state' => 'masuk'
+                'site_id' => $site_id,
+                'estimate_service_done' => $estimate_service_done,
+                'estimate_take_item' => $estimate_take_item,
+                'note' => $note,
+                'address'=> $address,
+                'is_delivery'=> $is_delivery,
+                'link_map_address'=> $link_map_address,
+                'driver_id'=> $driver_id
             ]);
 
-            if(isset($items[$i]['gambar'])) {
-                $gambar = $items[$i]['gambar'];
-                for ($j = 0; $j < count($gambar); $j++) {
-                    $randomFilename = Str::uuid()->toString();
-                    $base64Image = $gambar[$j];
-                    $split = explode(',', substr($base64Image, 5), 2);
-                    $mime = $split[0];
-                    $mime_split_without_base64 = explode(';', $mime, 2);
-                    $mime_split = explode('/', $mime_split_without_base64[0], 2);
-                    $extension = $mime_split[1];
+            $number_ticket = Site::nextTicketNumber($site_id);
+            $order->update(['number_ticket' => $number_ticket]);
 
-                    $today = now(); // atau \Carbon\Carbon::now();
-                    $tahun = $today->format('Y');        // 2025
-                    $bulan = $today->format('m');        // 05
-                    $tanggal = $today->format('d');      // 14
-                    
-                    $folder = "thumbnails/{$tahun}/{$bulan}/{$tanggal}";
-                    $filePathThumbnail = "{$folder}/$randomFilename.$extension";
+            for ($i = 0; $i < count($items); $i++) {
+                $totalItem = $items[$i]['biaya'];
+                $discountItem = $items[$i]['discount_item'];
 
-                    // Extract and decode the image
-                    $image = explode('base64,', $base64Image);
-                    $image = end($image);
-                    $image = str_replace(' ', '+', $image);
+                if($discountItem > 100) {
+                    $total_discount_item = (int) $items[$i]['discount_item'];
+                } else {
+                    $total_discount_item = $totalItem * ($discountItem / 100);
+                }
 
-                    $decodedImage = base64_decode($image);
+                $nettoItem = $totalItem - $total_discount_item;
+                $vatItem = calculate_included_vat($nettoItem, $config->vat);
 
-                    // Resize image to ensure it is below or equal to 200KB
-                    $resizedImage = Image::make($decodedImage)
-                        ->resize(800, null, function ($constraint) { // Adjust the width, maintain aspect ratio
-                            $constraint->aspectRatio();
-                            $constraint->upsize();
-                        })
-                        ->encode($extension, 75); // Reduce quality to ensure size is under 200KB
+                $order_item = OrderItem::create([
+                    'order_id' => $order->id,
+                    'product_id' => $items[$i]['type'],
+                    'bruto' => $totalItem,
+                    'discount' => $discountItem,
+                    'netto' => $nettoItem,
+                    'vat' => $vatItem,
+                    'total' => $nettoItem - $vatItem,
+                    'note' => $items[$i]['keterangan'],
+                    'transaction_type' => 0,
+                    'state' => 'masuk'
+                ]);
 
-                    // Save resized image to storage
-                    Storage::disk('public')->put($filePathThumbnail, $resizedImage);
-                    // Storage::disk('public')->put($filePathPreview, $resizedImage);
-                    
+                if(isset($items[$i]['gambar'])) {
+                    $gambar = $items[$i]['gambar'];
+                    for ($j = 0; $j < count($gambar); $j++) {
+                        $randomFilename = Str::uuid()->toString();
+                        $base64Image = $gambar[$j];
+                        $split = explode(',', substr($base64Image, 5), 2);
+                        $mime = $split[0];
+                        $mime_split_without_base64 = explode(';', $mime, 2);
+                        $mime_split = explode('/', $mime_split_without_base64[0], 2);
+                        $extension = $mime_split[1];
 
-                    // Save paths to database
-                    OrderItemPhoto::create([
-                        'order_item_id' => $order_item->id,
-                        'thumbnail_url' => $filePathThumbnail,
-                        'preview_url' => $filePathThumbnail,
-                    ]);
+                        $today = now();
+                        $tahun = $today->format('Y');
+                        $bulan = $today->format('m');
+                        $tanggal = $today->format('d');
+                        
+                        $folder = "thumbnails/{$tahun}/{$bulan}/{$tanggal}";
+                        $filePathThumbnail = "{$folder}/$randomFilename.$extension";
+
+                        $image = explode('base64,', $base64Image);
+                        $image = end($image);
+                        $image = str_replace(' ', '+', $image);
+
+                        $decodedImage = base64_decode($image);
+
+                        $resizedImage = Image::make($decodedImage)
+                            ->resize(800, null, function ($constraint) {
+                                $constraint->aspectRatio();
+                                $constraint->upsize();
+                            })
+                            ->encode($extension, 75);
+
+                        Storage::disk('public')->put($filePathThumbnail, $resizedImage);
+
+                        OrderItemPhoto::create([
+                            'order_item_id' => $order_item->id,
+                            'thumbnail_url' => $filePathThumbnail,
+                            'preview_url' => $filePathThumbnail,
+                        ]);
+                    }
                 }
             }
-        }
 
-        $now = Carbon::now();
-        $threshold = $now->subSeconds(5); // batas waktu 5 detik terakhir
-        
-        if ($kekurangan == 0) {
-            $payment_type = 1; //lunas
-        }else{
-            $payment_type = 0; //dp
-        }
-        
-        $existing = Payment::where('order_id', $order->id)
-            ->where('payment_type', $payment_type)
-            ->where('value', (int) $amount_payment)
-            ->where('payment_method_id', (int) $request->payment_method)
-            ->where('payment_merchant_id', (int) $request->payment_merchant)
-            ->where('created_at', '>=', $threshold)
-            ->first();
-        
-        if (!$existing) {
-            $create_payment_id = Payment::create([
-                'order_id' => $order->id,
-                'payment_type' => $payment_type,
-                'value' => (int) $amount_payment,
-                'payment_method_id' => (int) $request->payment_method,
-                'payment_merchant_id' => (int) $request->payment_merchant,
+            $now = Carbon::now();
+            $threshold = $now->subSeconds(5);
+            
+            $payment_type = Payment::TYPE_DP; // dp
+
+            $create_payment_id = null;
+
+            // Hanya buat payment jika amount_payment > 0 (ada DP / ada pembayaran)
+            if ((int) $amount_payment > 0) {
+                // Jika tidak ada split dan kekurangan 0, tipe LUNAS
+                if ((int) $split_amount_payment == 0 && $kekurangan == 0) {
+                    $payment_type = Payment::TYPE_LUNAS;
+                }
+
+                $existing = Payment::where('order_id', $order->id)
+                    ->where('payment_type', $payment_type)
+                    ->where('value', (int) $amount_payment)
+                    ->where('payment_method_id', $payment_method_id)
+                    ->where('payment_merchant_id', $payment_merchant_id)
+                    ->where('created_at', '>=', $threshold)
+                    ->first();
+                
+                if (!$existing) {
+                    $create_payment_id = Payment::create([
+                        'order_id' => $order->id,
+                        'payment_type' => $payment_type,
+                        'value' => (int) $amount_payment,
+                        'payment_method_id' => $payment_method_id,
+                        'payment_merchant_id' => $payment_merchant_id,
+                    ]);
+                } else {
+                    $create_payment_id = $existing;
+                }
+
+                if (!$create_payment_id) {
+                    DB::rollBack();
+                    return response()->json(['message' => 'Error creating order Mohon buat ulang ordernya yaa'], 500);
+                }
+            }
+
+            if ((int) $split_amount_payment > 0 && $request->split_payment)
+            {
+                $split_payment_type = Payment::TYPE_SPLIT_DP;
+
+                $existing = Payment::where('order_id', $order->id)
+                ->where('payment_type', $split_payment_type)
+                ->where('value', (int) $split_amount_payment)
+                ->where('payment_method_id', $split_payment_method_id)
+                ->where('payment_merchant_id', $split_payment_merchant_id)
+                ->where('created_at', '>=', $threshold)
+                ->first();
+            
+                if (!$existing) {
+                    $create_split_payment_id = Payment::create([
+                        'order_id' => $order->id,
+                        'payment_type' => $split_payment_type,
+                        'value' => (int) $split_amount_payment,
+                        'payment_method_id' => $split_payment_method_id,
+                        'payment_merchant_id' => $split_payment_merchant_id,
+                    ]);
+                } else {
+                    $create_split_payment_id = $existing;
+                }
+
+                if(!$create_split_payment_id){
+                    DB::rollBack();
+                    return response()->json(['message' => 'Error creating order Mohon buat ulang ordernya yaa'], 500);
+                }
+            }
+
+            if ($create_payment_id) {
+                $order->update(['payment_id' => $create_payment_id->id]);
+            }
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Gagal membuat order: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
             ]);
+            return response()->json([
+                'message' => 'Error creating order Mohon buat ulang ordernya yaa',
+                'error' => $e->getMessage(),
+            ], 500);
         }
-        if(!$create_payment_id){
-            return response()->json(['message' => 'Error creating order Mohon buat ulang ordernya yaa', 'error' => $e->getMessage()], 500);
-        }
-
-        if (($split_amount_payment != 0) && $request->split_payment)
-        {
-            $existing = Payment::where('order_id', $order->id)
-            ->where('payment_type', $payment_type)
-            ->where('value', (int) $split_amount_payment)
-            ->where('payment_method_id', (int) $request->split_payment_method)
-            ->where('payment_merchant_id', (int) $request->split_payment_merchant)
-            ->where('created_at', '>=', $threshold)
-            ->first();
-        
-            if (!$existing) {
-                $create_split_payment_id = Payment::create([
-                    'order_id' => $order->id,
-                    'payment_type' => $payment_type,
-                    'value' => (int) $split_amount_payment,
-                    'payment_method_id' => (int) $request->split_payment_method,
-                    'payment_merchant_id' => (int) $request->split_payment_merchant,
-                ]);
-            }
-
-            if(!$create_split_payment_id){
-                return response()->json(['message' => 'Error creating order Mohon buat ulang ordernya yaa', 'error' => $e->getMessage()], 500);
-            }
-        }
-
-        
-        
-        $order->update(['payment_id' => $create_payment_id->id]);
 
         if ($request->ajax()) {
             return response()->json($order);
@@ -512,24 +531,24 @@ class OrderController extends Controller
         $statuses = $this->statuses;
         // dd($statuses);
         $first_payment = Payment::where('order_id', $id)
-            ->where('payment_type', 0)
+            ->whereIn('payment_type', [Payment::TYPE_DP, Payment::TYPE_SPLIT_DP])
             ->orderBy('id', 'asc')
             ->get();
-        // $payments = Payment::where('order_id', $id)
-        //     ->where('payment_type', 0)
-        //     ->orderBy('id', 'asc')
-        //     ->get();
         $payments = Payment::where('order_id', $id)
-            // ->where('payment_type', 0)
             ->orderBy('id', 'asc')
             ->get();
-        
-        $payment1 = $payments->get(0);
-        $payment2 = $payments->get(1);
-        $second_payment = Payment::where('order_id', $id)->where('payment_type', 1)
-        ->orderBy('id', 'desc')
-        ->first();
-        // dd($payment1,$payment2,$first_payment,$second_payment);
+
+        $payment1 = $first_payment->where('payment_type', Payment::TYPE_DP)->first();
+        $splitPayment = $first_payment->where('payment_type', Payment::TYPE_SPLIT_DP)->first();
+        $second_payment = Payment::where('order_id', $id)
+            ->where('payment_type', Payment::TYPE_LUNAS)
+            ->orderBy('id', 'desc')
+            ->first();
+
+        if (!$payment1 && $second_payment) {
+            $payment1 = $second_payment;
+            $second_payment = null;
+        }
         $payment_methods = PaymentMethod::all();
         $payment_merchants = PaymentMerchant::all();
         $products = Product::all('id', 'name');
@@ -564,7 +583,7 @@ class OrderController extends Controller
         [$whatsappSenders, $whatsappSenderErrors] = $this->availableWhatsAppSenders();
 
         return view('orders.show', compact('order', 'customers', 'statuses', 'payment_methods', 'payment_merchants', 'users_driver',
-        'products', 'sites', 'config', 'first_payment', 'second_payment', 'payment1', 'payment2', 'users', 'users_teknisi', 'users_qc',
+        'products', 'sites', 'config', 'first_payment', 'second_payment', 'payment1', 'splitPayment', 'payments', 'users', 'users_teknisi', 'users_qc',
         'bonWhatsappUrl', 'whatsappMessages', 'whatsappSentCount', 'lastWhatsAppSentAt', 'whatsappSenders', 'whatsappSenderErrors'));
     }
 
@@ -845,18 +864,14 @@ class OrderController extends Controller
         $note =  $request->note;
         $complain =  $request->complain;
         $uang_muka = $request->uang_muka;
-        $first_payment_id = $request->first_payment_id;
-        $payment_methods_first = $request->payment_method_first;
-        $payment_merchants_first = $request->payment_merchant_first;
-        $first_split_payment_id = $request->first_split_payment_id;
-        $split_payment_methods_first = $request->split_payment_method_first;
-        $split_payment_merchants_first = $request->split_payment_merchant_first;
         $nominal1 = $request->nominal1;
         $nominal2 = $request->nominal2;
         $address = $request->address;
         $driver_id = $request->driver_id;
         $is_delivery = $request->is_delivery;
         $link_map_address = $request->link_map_address;
+        $payment_method_id = $request->payment_method ?: null;
+        $payment_merchant_id = $request->payment_merchant ?: null;
 
 
         $nettoItem = $bruto - $discount;
@@ -864,7 +879,6 @@ class OrderController extends Controller
 
         $data = collect([
             'uang_muka' => $uang_muka,
-            // 'due_date' => $request->due_date,
             'total' => $nettoItem - $vatItem,
             'vat' => $vatItem,
             'netto' => $nettoItem,
@@ -886,144 +900,248 @@ class OrderController extends Controller
             'driver_id' => $driver_id
         ]);
 
-        $order = Order::with('orderItems.orderItemPhotos')->findOrFail($id);
+        $paymentData = $request->validate([
+            'first_payment_id' => 'nullable|integer|exists:payments,id',
+            'payment_method_first' => 'required_with:first_payment_id|integer|exists:payment_methods,id',
+            'payment_merchant_first' => 'nullable|integer|exists:payment_merchants,id',
+            'first_split_payment_id' => 'nullable|integer|exists:payments,id',
+            'split_payment_method_first' => 'required_with:first_split_payment_id|integer|exists:payment_methods,id',
+            'split_payment_merchant_first' => 'nullable|integer|exists:payment_merchants,id',
+            'second_payment_id' => 'nullable|integer|exists:payments,id',
+            'payment_method_second' => 'required_with:second_payment_id|integer|exists:payment_methods,id',
+            'payment_merchant_second' => 'nullable|integer|exists:payment_merchants,id',
+        ]);
 
-        if (!empty($first_payment_id)) {
-            Payment::where('id', '=', $first_payment_id)->update([
-                'payment_method_id' => $payment_methods_first,
-                'payment_merchant_id' => $payment_merchants_first,
-                'value' => $nominal1
-            ]);
-        
-            $updated_payment = Payment::find($first_payment_id);
-        
-            if ($updated_payment) {
-                Log::info('Updated Payment Method ID: ' . $updated_payment->payment_method_id);
-            } else {
-                Log::warning("Payment with ID {$first_payment_id} not found.");
-            }
-        }
+        try {
+            DB::beginTransaction();
 
-        if (!empty($first_split_payment_id)) {
-            Payment::where('id', '=', $first_split_payment_id)->update([
-                'payment_method_id' => $split_payment_methods_first,
-                'payment_merchant_id' => $split_payment_merchants_first,
-                'value' => $nominal2
-            ]);
-        
-            $updated_payment = Payment::find($first_split_payment_id);
-        
-            if ($updated_payment) {
-                Log::info('Updated Payment Method ID: ' . $updated_payment->split_payment_method_id);
-            } else {
-                Log::warning("Payment with ID {$first_payment_id} not found.");
-            }
-        }
+            $order = Order::with('orderItems.orderItemPhotos')->findOrFail($id);
+            $paymentUpdates = [
+                [
+                    'id' => $paymentData['first_payment_id'] ?? null,
+                    'type' => Payment::TYPE_DP,
+                    'method' => $paymentData['payment_method_first'] ?? null,
+                    'merchant' => $paymentData['payment_merchant_first'] ?? null,
+                    'value' => $nominal1,
+                ],
+                [
+                    'id' => $paymentData['first_split_payment_id'] ?? null,
+                    'type' => Payment::TYPE_SPLIT_DP,
+                    'method' => $paymentData['split_payment_method_first'] ?? null,
+                    'merchant' => $paymentData['split_payment_merchant_first'] ?? null,
+                    'value' => $nominal2,
+                ],
+                [
+                    'id' => $paymentData['second_payment_id'] ?? null,
+                    'type' => Payment::TYPE_LUNAS,
+                    'method' => $paymentData['payment_method_second'] ?? null,
+                    'merchant' => $paymentData['payment_merchant_second'] ?? null,
+                ],
+            ];
 
+            foreach ($paymentUpdates as $paymentUpdate) {
+                if (empty($paymentUpdate['id'])) {
+                    continue;
+                }
 
-        if (!is_null($picked_by)) {
-            $payment = Payment::create([
-                'order_id' => $order->id,
-                'payment_type' => 1,
-                'value' => (int) ($sisa_pembayaran),
-                'payment_method_id' => (int) $request->payment_method,
-                'payment_merchant_id' => (int) $request->payment_merchant,
-            ]);
+                $paymentMethodId = $paymentUpdate['method'];
+                $paymentMerchantId = $paymentUpdate['merchant'] ?: null;
+                if ($paymentMerchantId && !PaymentMerchant::where('id', $paymentMerchantId)
+                    ->where('payment_method_id', $paymentMethodId)
+                    ->exists()) {
+                    DB::rollBack();
+                    return response()->json([
+                        'message' => 'Penyedia pembayaran tidak sesuai dengan metode pembayaran.',
+                    ], 422);
+                }
 
-            $data->put('payment_id', $payment->id);
-        } else {
-            $data->forget(['status', 'sisa_pembayaran', 'picked_by', 'picked_at']);
-        }
-
-        $order->update($data->all());
-        $isPickedUp = strtoupper((string) $order->status) === 'DIAMBIL';
-
-        if ($isPickedUp) {
-            $order->orderItems()->update(['state' => 'selesai']);
-        }
-
-        for ($i = 0; $i < count($items); $i++) {
-            $order_item = OrderItem::findOrFail($items[$i]['id']);
-
-            $totalItem = (int) $items[$i]['bruto'];
-            $discountItem = (int) $items[$i]['discount'];
-            $teknisi1 = $items[$i]['teknisi1_id'];
-            $teknisi2 = $items[$i]['teknisi2_id'];
-            $teknisi3 = $items[$i]['teknisi3_id'];
-            $qc = $items[$i]['qc_id'];
-            $state = $isPickedUp ? 'selesai' : $items[$i]['state'];
-
-            if($discountItem > 100) {
-                $total_discount_item = (int) $items[$i]['discount'];
-            } else {
-                $total_discount_item = (int) ($totalItem * ($discountItem / 100));
+                $payment = Payment::where('order_id', $order->id)
+                    ->findOrFail($paymentUpdate['id']);
+                $updateData = [
+                    'payment_method_id' => $paymentMethodId,
+                    'payment_merchant_id' => $paymentMerchantId,
+                ];
+                if (array_key_exists('value', $paymentUpdate)) {
+                    $updateData['value'] = $paymentUpdate['value'];
+                }
+                $payment->update($updateData);
             }
 
-            $nettoItem = $totalItem - $total_discount_item;
-            $vatItem = calculate_included_vat($nettoItem, $config->vat);
+            // Update existing adjustment payments
+            $existingAdjustments = $request->existing_adjustments;
+            if (is_array($existingAdjustments)) {
+                foreach ($existingAdjustments as $adj) {
+                    if (empty($adj['id'])) continue;
 
-            $order_item->update([
-                // 'order_id' => (int) $id,
-                'product_id' => (int) $items[$i]['type'],
-                'bruto' => $totalItem,
-                'discount' => $discountItem,
-                'netto' => $nettoItem,
-                'vat' => $vatItem,
-                'total' => $nettoItem - $vatItem,
-                'note' => $items[$i]['keterangan'],
-                'teknisi1_id' => $teknisi1,
-                'teknisi2_id' => $teknisi2,
-                'teknisi3_id' => $teknisi3,
-                'qc_id' => $qc,
-                'state' => $state
-            ]);
+                    $adjAmount = isset($adj['amount']) ? (int) str_replace('.', '', $adj['amount']) : 0;
+                    $adjType = $adj['type'] ?? null;
+                    $adjMethod = $adj['method'] ?? null;
+                    $adjMerchant = $adj['merchant'] ?? null;
 
-            $teknisiIds = collect([
-                $teknisi1,
-                $teknisi2,
-                $teknisi3,
-            ])
-            ->filter()
-            ->unique()
-            ->values()
-            ->toArray();
-
-            $order_item->teknisis()->sync($teknisiIds);
-
-            if(isset($items[$i]['gambar'])) {
-                for ($k = 0; $k < count($items[$i]['gambar']); $k++) {
-                    $gambar = $items[$i]['gambar'];
-                    if (filter_var($gambar[$k], FILTER_VALIDATE_URL) !== false) {
-                        continue;
+                    if ($adjMerchant && !PaymentMerchant::where('id', $adjMerchant)
+                        ->where('payment_method_id', $adjMethod)
+                        ->exists()) {
+                        DB::rollBack();
+                        return response()->json([
+                            'message' => 'Penyedia pembayaran adjustment tidak sesuai dengan metode pembayaran.',
+                        ], 422);
                     }
-                    $base64Image = $gambar[$k];
-                    $randomFilename = Str::uuid()->toString();
-                    $split = explode(',', substr($base64Image, 5), 2);
-                    $mime = $split[0];
-                    $mime_split_without_base64 = explode(';', $mime, 2);
-                    $mime_split = explode('/', $mime_split_without_base64[0], 2);
-                    $extension = $mime_split[1];
 
-                    // $filePathPreview = "previews/$randomFilename.$extension";
-                    $filePathThumbnail = "thumbnails/$randomFilename.$extension";
+                    $paymentType = $adjType === 'in' ? Payment::TYPE_ADJUSTMENT_IN : Payment::TYPE_ADJUSTMENT_OUT;
 
-                    $image = explode('base64,',$base64Image);
-                    $image = end($image);
-                    $image = str_replace(' ', '+', $image);
+                    $adjPayment = Payment::where('order_id', $order->id)
+                        ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
+                        ->find($adj['id']);
 
-                    Storage::disk('public')->put($filePathThumbnail,base64_decode($image));
-                    // Storage::disk('public')->put($filePathPreview,base64_decode($image));
-
-                    // Storage::disk('public')->put('public/'.$filePathThumbnail, $base64Image);
-                    // Storage::disk('public')->put('public/'.$filePathPreview, $base64Image);
-
-                    OrderItemPhoto::create([
-                        'order_item_id' => $order_item->id,
-                        'thumbnail_url' => $filePathThumbnail,
-                        'preview_url' => $filePathThumbnail,
-                    ]);
+                    if ($adjPayment) {
+                        $adjPayment->update([
+                            'payment_type' => $paymentType,
+                            'value' => $adjAmount,
+                            'payment_method_id' => $adjMethod,
+                            'payment_merchant_id' => $adjMerchant ?: null,
+                        ]);
+                    }
                 }
             }
+
+            if (!is_null($picked_by)) {
+                $sisa_pembayaran_int = (int) str_replace('.', '', $sisa_pembayaran);
+
+                if ($sisa_pembayaran_int > 0) {
+                    $payment = Payment::create([
+                        'order_id' => $order->id,
+                        'payment_type' => Payment::TYPE_LUNAS,
+                        'value' => $sisa_pembayaran_int,
+                        'payment_method_id' => $payment_method_id,
+                        'payment_merchant_id' => $payment_merchant_id,
+                    ]);
+                    $data->put('payment_id', $payment->id);
+                }
+
+                $adjustment_amount = $request->adjustment_amount ? (int) str_replace('.', '', $request->adjustment_amount) : 0;
+                $adjustment_type = $request->adjustment_type;
+
+                if ($adjustment_amount > 0 && $adjustment_type) {
+                    $adjustmentPaymentType = $adjustment_type === 'in'
+                        ? Payment::TYPE_ADJUSTMENT_IN
+                        : Payment::TYPE_ADJUSTMENT_OUT;
+
+                    Payment::create([
+                        'order_id' => $order->id,
+                        'payment_type' => $adjustmentPaymentType,
+                        'value' => $adjustment_amount,
+                        'payment_method_id' => $payment_method_id,
+                        'payment_merchant_id' => $payment_merchant_id,
+                    ]);
+                }
+            } else {
+                $data->forget(['status', 'sisa_pembayaran', 'picked_by', 'picked_at']);
+            }
+
+            // Recalculate uang_muka and sisa_pembayaran from payment types (exclude adjustments)
+            $allPayments = Payment::where('order_id', $order->id)->get();
+            $totalPaid = 0;
+            foreach ($allPayments as $p) {
+                if (in_array($p->payment_type, [Payment::TYPE_DP, Payment::TYPE_SPLIT_DP, Payment::TYPE_LUNAS])) {
+                    $totalPaid += $p->value;
+                }
+            }
+            $data->put('uang_muka', $totalPaid);
+            $data->put('sisa_pembayaran', max(0, $nettoItem - $totalPaid));
+
+            $order->update($data->all());
+            $isPickedUp = strtoupper((string) $order->status) === 'DIAMBIL';
+
+            if ($isPickedUp) {
+                $order->orderItems()->update(['state' => 'selesai']);
+            }
+
+            for ($i = 0; $i < count($items); $i++) {
+                $order_item = OrderItem::findOrFail($items[$i]['id']);
+
+                $totalItem = (int) $items[$i]['bruto'];
+                $discountItem = (int) $items[$i]['discount'];
+                $teknisi1 = $items[$i]['teknisi1_id'];
+                $teknisi2 = $items[$i]['teknisi2_id'];
+                $teknisi3 = $items[$i]['teknisi3_id'];
+                $qc = $items[$i]['qc_id'];
+                $state = $isPickedUp ? 'selesai' : $items[$i]['state'];
+
+                if($discountItem > 100) {
+                    $total_discount_item = (int) $items[$i]['discount'];
+                } else {
+                    $total_discount_item = (int) ($totalItem * ($discountItem / 100));
+                }
+
+                $nettoItem = $totalItem - $total_discount_item;
+                $vatItem = calculate_included_vat($nettoItem, $config->vat);
+
+                $order_item->update([
+                    'product_id' => (int) $items[$i]['type'],
+                    'bruto' => $totalItem,
+                    'discount' => $discountItem,
+                    'netto' => $nettoItem,
+                    'vat' => $vatItem,
+                    'total' => $nettoItem - $vatItem,
+                    'note' => $items[$i]['keterangan'],
+                    'teknisi1_id' => $teknisi1,
+                    'teknisi2_id' => $teknisi2,
+                    'teknisi3_id' => $teknisi3,
+                    'qc_id' => $qc,
+                    'state' => $state
+                ]);
+
+                $teknisiIds = collect([
+                    $teknisi1,
+                    $teknisi2,
+                    $teknisi3,
+                ])
+                ->filter()
+                ->unique()
+                ->values()
+                ->toArray();
+
+                $order_item->teknisis()->sync($teknisiIds);
+
+                if(isset($items[$i]['gambar'])) {
+                    for ($k = 0; $k < count($items[$i]['gambar']); $k++) {
+                        $gambar = $items[$i]['gambar'];
+                        if (filter_var($gambar[$k], FILTER_VALIDATE_URL) !== false) {
+                            continue;
+                        }
+                        $base64Image = $gambar[$k];
+                        $randomFilename = Str::uuid()->toString();
+                        $split = explode(',', substr($base64Image, 5), 2);
+                        $mime = $split[0];
+                        $mime_split_without_base64 = explode(';', $mime, 2);
+                        $mime_split = explode('/', $mime_split_without_base64[0], 2);
+                        $extension = $mime_split[1];
+
+                        $filePathThumbnail = "thumbnails/$randomFilename.$extension";
+
+                        $image = explode('base64,',$base64Image);
+                        $image = end($image);
+                        $image = str_replace(' ', '+', $image);
+
+                        Storage::disk('public')->put($filePathThumbnail,base64_decode($image));
+
+                        OrderItemPhoto::create([
+                            'order_item_id' => $order_item->id,
+                            'thumbnail_url' => $filePathThumbnail,
+                            'preview_url' => $filePathThumbnail,
+                        ]);
+                    }
+                }
+            }
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Gagal update order: ' . $e->getMessage(), [
+                'order_id' => $id,
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return back()->withInput()->with('error', 'Gagal mengupdate order: ' . $e->getMessage());
         }
 
         if ($request->ajax()) {
@@ -1032,85 +1150,6 @@ class OrderController extends Controller
 
         return redirect()->route('orders.index')->with('success', 'Sukses Pesanan ' . $order->name . ' berhasil diedit!');
     }
-
-    // public function update(Request $request, $id)
-    // {
-    //     // $validated = $request->validate([
-    //     //     'items' => 'required|array',
-    //     //     'bruto' => 'required|numeric',
-    //     //     'discount' => 'required|numeric',
-    //     //     'status' => 'required|string',
-    //     //     'sisa_pembayaran' => 'nullable|numeric',
-    //     //     'customer_id' => 'required|integer|exists:customers,id',
-    //     //     'picked_by' => 'nullable|string',
-    //     //     'picked_at' => 'nullable|date',
-    //     //     'site_id' => 'required|integer|exists:sites,id',
-    //     //     'estimate_service_done' => 'required|date',
-    //     //     'estimate_take_item' => 'required|date',
-    //     //     'payment_method' => 'nullable|integer|exists:payment_methods,id',
-    //     //     'payment_merchant' => 'nullable|integer|exists:payment_merchants,id',
-    //     // ]);
-    //
-    //     $orderData = $this->prepareOrderData($request);
-    //     $items = $request->items;
-    //
-    //     Log::channel('orders')->info('Order created', [
-    //         'date' => now()->toDateTimeString(),
-    //         'type' => 'info',
-    //         'message' => 'Process order.',
-    //         'context' => $orderData,
-    //         'type_order' => 'penjualan',
-    //     ]);
-    //
-    //     DB::beginTransaction();
-    //
-    //     try {
-    //         $order = Order::with('orderItems.orderItemPhotos')->findOrFail($id);
-    //
-    //         if (!is_null($request->picked_by)) {
-    //             $payment = $this->createPayment($order->id, $orderData['netto'], $orderData['vat'], $request->payment_type, $request->payment_method, $request->payment_merchant);
-    //             $orderData['payment_id'] = $payment->id;
-    //         } else {
-    //             unset($orderData['status'], $orderData['sisa_pembayaran'], $orderData['picked_by'], $orderData['picked_at']);
-    //         }
-    //
-    //         $order->update($orderData);
-    //
-    //         $this->updateOrderItems($items);
-    //
-    //         DB::commit();
-    //
-    //         Log::channel('orders')->info('Order updated successfully.', [
-    //             'date' => now()->toDateTimeString(),
-    //             'type' => 'success',
-    //             'message' => 'Order updated successfully.',
-    //             'context' => $order->toArray(),
-    //             'type_order' => 'penjualan',
-    //         ]);
-    //
-    //         if ($request->ajax()) {
-    //             return response()->json($order);
-    //         }
-    //
-    //         return redirect()->route('orders.index')->with('success', 'Sukses Pesanan berhasil diedit!');
-    //     } catch (\Exception $e) {
-    //         DB::rollBack();
-    //
-    //         Log::channel('orders')->error('Error updating order', [
-    //             'date' => now()->toDateTimeString(),
-    //             'type' => 'error',
-    //             'message' => 'Error updating order.',
-    //             'context' => [
-    //                 'error' => $e->getMessage(),
-    //                 'order_data' => $orderData,
-    //                 'items' => $items
-    //             ],
-    //             'type_order' => 'penjualan',
-    //         ]);
-    //
-    //         return response()->json(['message' => 'Error updating order', 'error' => $e->getMessage()], 500);
-    //     }
-    // }
 
     public function complain(Request $request, $id)
     {
@@ -1374,6 +1413,15 @@ class OrderController extends Controller
                 $order->orderItems()->update(['state' => 'selesai']);
             }
 
+            if (in_array(strtoupper((string) $order->status), ['CANCEL', 'GAGAL'])) {
+                $order->update([
+                    'uang_muka' => 0,
+                    'sisa_pembayaran' => 0,
+                ]);
+
+                Payment::where('order_id', $order->id)->delete();
+            }
+
             return $order;
         });
 
@@ -1411,7 +1459,7 @@ class OrderController extends Controller
             if ($nominalPelunasan > 0) {
                 $payment = Payment::create([
                     'order_id' => $order->id,
-                    'payment_type' => 1,
+                    'payment_type' => Payment::TYPE_LUNAS,
                     'value' => $nominalPelunasan,
                     'payment_method_id' => (int) $validated['payment_method'],
                     'payment_merchant_id' => isset($validated['payment_merchant'])

@@ -721,8 +721,9 @@
                             </select>
                             
                             <label for="payment_merchant">Penyedia Pembayaran: <small class="text-danger"></small></label>
-                            <select class="form-control" id="payment_merchant_first" name="payment_merchant_first" required>
-                                @foreach ($payment_merchants as $payment_merchant)
+                            <select class="form-control" id="payment_merchant_first" name="payment_merchant_first">
+                                <option value="">Tidak ada penyedia / pilih opsional</option>
+                                @foreach ($payment_merchants->where('payment_method_id', optional($payment1)->payment_method_id) as $payment_merchant)
                                     <option value="{{ $payment_merchant->id }}"
                                         {{ $payment_merchant->id == optional($payment1)->payment_merchant_id ? 'selected' : '' }}>
                                         {{ $payment_merchant->name }}
@@ -730,13 +731,13 @@
                                 @endforeach
                             </select>
                             <label for="Nominal">Nominal: <small class="text-danger"></small></label>
-                                <input type="text"  @cannot('root-dev') readonly @endcannot id="nominal1" value="{{number_format($payment1->value, null, ',', '.') }}" name="nominal1" class="form-control">
+                                <input type="text"  @cannot('root-dev') readonly @endcannot id="nominal1" value="{{ number_format(optional($payment1)->value, null, ',', '.') }}" name="nominal1" class="form-control">
                             <p></p>
                         </div>
                     </div>
                 </div>
             </div>
-            @if($payment2)
+            @if($splitPayment)
             <div class="col-md-12 total-items">
                 <div class="box box-info">
                     <div class="box-header">
@@ -749,15 +750,15 @@
                     </div>
                     <div class="box-body">
                         <div class="form-group">
-                            @if ($payment2)
-                                <input type="hidden" name="first_split_payment_id" id="first_split_payment_id" value="{{ $payment2->id }}">
+                            @if ($splitPayment)
+                                <input type="hidden" name="first_split_payment_id" id="first_split_payment_id" value="{{ $splitPayment->id }}">
                             @endif
 
                             <label for="payment_method">Metode Pembayaran: <small class="text-danger">*</small></label>
                             <select class="form-control" id="split_payment_method_first" name="split_payment_method_first">
                                 @foreach ($payment_methods as $payment_method)
                                     <option value="{{ $payment_method->id }}"
-                                        @if ($payment2 && $payment_method->id == $payment2->payment_method_id)
+                                        @if ($splitPayment && $payment_method->id == $splitPayment->payment_method_id)
                                             selected
                                         @endif>
                                         {{ $payment_method->name }}
@@ -766,17 +767,18 @@
                             </select>
 
                             <label for="payment_merchant">Penyedia Pembayaran: <small class="text-danger"></small></label>
-                            <select class="form-control" id="split_payment_merchant_first" name="split_payment_merchant_first" required>
-                                @foreach ($payment_merchants as $payment_merchant)
+                            <select class="form-control" id="split_payment_merchant_first" name="split_payment_merchant_first">
+                                <option value="">Tidak ada penyedia / pilih opsional</option>
+                                @foreach ($payment_merchants->where('payment_method_id', optional($splitPayment)->payment_method_id) as $payment_merchant)
                                     <option value="{{ $payment_merchant->id }}"
-                                        {{ $payment_merchant->id == optional($payment2)->payment_merchant_id ? 'selected' : '' }}>
+                                        {{ $payment_merchant->id == optional($splitPayment)->payment_merchant_id ? 'selected' : '' }}>
                                         {{ $payment_merchant->name }}
                                     </option>
                                 @endforeach
+                            </select>
 
                             <label for="Nominal">Nominal: <small class="text-danger"></small></label>
-                                    <input type="text"  @cannot('root-dev') readonly @endcannot id="nominal2" value="{{ number_format($payment2->value, null, ',', '.') }}" name="nominal2" class="form-control" style="display: inline">
-                            </select>
+                                    <input type="text"  @cannot('root-dev') readonly @endcannot id="nominal2" value="{{ number_format($splitPayment->value, null, ',', '.') }}" name="nominal2" class="form-control" style="display: inline">
                             <p></p>
                         </div>
                     </div>
@@ -812,15 +814,18 @@
 
                         <label for="payment_merchant">Penyedia Pembayaran: <small
                                 class="text-danger"></small></label>
-                        <select class="form-control" id="payment_merchant_second" name="payment_merchant_second"
-                            required>
-                            @foreach ($payment_merchants as $payment_merchant)
+                        <select class="form-control" id="payment_merchant_second" name="payment_merchant_second">
+                            <option value="">Tidak ada penyedia / pilih opsional</option>
+                            @foreach ($payment_merchants->where('payment_method_id', optional($second_payment)->payment_method_id) as $payment_merchant)
                                 <option value="{{ $payment_merchant->id }}"
                                 {{ $payment_merchant->id == optional($second_payment)->payment_merchant_id ? 'selected' : '' }}>
                                 {{ $payment_merchant->name }}
                                 </option>
                             @endforeach
                         </select>
+
+                        <label for="Nominal">Nominal: <small class="text-danger"></small></label>
+                        <input type="text" @cannot('root-dev') readonly @endcannot id="nominal_second" value="{{ number_format($second_payment->value, null, ',', '.') }}" name="nominal_second" class="form-control">
                         <p></p>
                     </div>
                 </div>
@@ -828,6 +833,62 @@
         </div>
         @endif
 
+        @php
+            $adjustmentPayments = $payments->whereIn('payment_type', [3, 4]);
+        @endphp
+        @foreach ($adjustmentPayments as $adjPayment)
+        <div class="col-md-12 total-items">
+            <div class="box {{ $adjPayment->payment_type == 3 ? 'box-success' : 'box-danger' }}">
+                <div class="box-header">
+                    <h3 class="box-title">{{ $adjPayment->payment_type == 3 ? 'Adjustment In (Biaya Tambah)' : 'Adjustment Out (Pengurangan Harga)' }}</h3>
+                    <div class="box-tools pull-right">
+                        <button type="button" class="btn btn-box-tool" data-widget="collapse" data-toggle="tooltip"
+                            title="" data-original-title="Collapse Adjustment">
+                            <i class="fa fa-minus"></i></button>
+                    </div>
+                </div>
+                <div class="box-body">
+                    <div class="form-group">
+                        <input type="hidden" name="adjustment_payment_ids[]" value="{{ $adjPayment->id }}">
+
+                        <label>Tipe Adjustment: <small class="text-danger">*</small></label>
+                        <select class="form-control adjustment-type-select" name="adjustment_types[]" data-payment-id="{{ $adjPayment->id }}">
+                            <option value="in" {{ $adjPayment->payment_type == 3 ? 'selected' : '' }}>Biaya Tambah (+)</option>
+                            <option value="out" {{ $adjPayment->payment_type == 4 ? 'selected' : '' }}>Pengurangan Harga (-)</option>
+                        </select>
+
+                        <label>Metode Pembayaran: <small class="text-danger">*</small></label>
+                        <select class="form-control adjustment-method-select" name="adjustment_methods[]" data-payment-id="{{ $adjPayment->id }}">
+                            @foreach ($payment_methods as $payment_method)
+                                <option value="{{ $payment_method->id }}"
+                                    {{ $payment_method->id == $adjPayment->payment_method_id ? 'selected' : '' }}>
+                                    {{ $payment_method->name }}
+                                </option>
+                            @endforeach
+                        </select>
+
+                        <label>Penyedia Pembayaran: <small class="text-danger"></small></label>
+                        <select class="form-control adjustment-merchant-select" name="adjustment_merchants[]" data-payment-id="{{ $adjPayment->id }}">
+                            <option value="">Tidak ada penyedia / pilih opsional</option>
+                            @foreach ($payment_merchants->where('payment_method_id', $adjPayment->payment_method_id) as $payment_merchant)
+                                <option value="{{ $payment_merchant->id }}"
+                                    {{ $payment_merchant->id == $adjPayment->payment_merchant_id ? 'selected' : '' }}>
+                                    {{ $payment_merchant->name }}
+                                </option>
+                            @endforeach
+                        </select>
+
+                        <label>Nominal: <small class="text-danger">*</small></label>
+                        <input type="text" class="form-control adjustment-amount-input"
+                            name="adjustment_amounts[]"
+                            value="{{ number_format($adjPayment->value, null, ',', '.') }}"
+                            onkeyup="formatRupiah(this)"
+                            data-payment-id="{{ $adjPayment->id }}">
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endforeach
 
         <div class="col-md-12 total-items">
             <div class="box box-primary">
@@ -858,6 +919,15 @@
                                 class="form-control" style="display: inline"></p>
                         <p class="margin-b-2"><b>Kekurangan: </b><span
                                 id="kekurangan">{{ number_format($order->sisa_pembayaran, null, ',', '.') }}</span></p>
+                        @php
+                            $adjIn = $payments->where('payment_type', \App\Models\Payment::TYPE_ADJUSTMENT_IN)->sum('value');
+                            $adjOut = $payments->where('payment_type', \App\Models\Payment::TYPE_ADJUSTMENT_OUT)->sum('value');
+                            $adjTotal = $adjIn - $adjOut;
+                        @endphp
+                        @if($adjIn > 0 || $adjOut > 0)
+                        <p class="margin-b-2"><b>Adjustment: </b><span
+                                id="adjustment-summary" style="color: {{ $adjTotal >= 0 ? '#00a65a' : '#dd4b39' }};">{{ $adjTotal >= 0 ? '+' : '-' }}{{ number_format(abs($adjTotal), null, ',', '.') }}</span></p>
+                        @endif
                     </form>
                 </div>
             </div>
@@ -882,7 +952,7 @@
                 <!-- Modal -->
                 <div id="modal-pickup-item" class="modal fade" role="dialog" data-keyboard="false"
                     data-backdrop="static">
-                    <div class="modal-dialog modal-sm">
+                    <div class="modal-dialog modal-md">
                         <!-- Modal content-->
                         <form id="pickup-item-form" action="{{ route('orders.update', $order->id) }}" method="post"
                             onsubmit="pickUpItemForm(event)" autocomplete="off">
@@ -924,6 +994,26 @@
                                         <label for="diambil">Diambil oleh: <small class="text-danger">*</small></label>
                                         <input type="text" class="form-control" id="diambil" name="diambil"
                                             required>
+                                    </div>
+                                    <hr>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label for="adjustment_type">Adjustment Type:</label>
+                                                <select class="form-control" id="adjustment_type" name="adjustment_type">
+                                                    <option value="">-</option>
+                                                    <option value="in">Biaya Tambah (+)</option>
+                                                    <option value="out">Pengurangan Harga (-)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label for="adjustment_amount">Adjustment Amount:</label>
+                                                <input type="text" class="form-control" id="adjustment_amount" name="adjustment_amount"
+                                                    placeholder="0" oninput="formatRupiah(this)">
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="modal-footer">
@@ -1008,7 +1098,7 @@
                 <!-- Modal -->
                 <div id="modal-pickup-item" class="modal fade" role="dialog" data-keyboard="false"
                     data-backdrop="static">
-                    <div class="modal-dialog modal-sm">
+                    <div class="modal-dialog modal-md">
                         <!-- Modal content-->
                         <form id="pickup-item-form" action="{{ route('orders.update', $order->id) }}" method="post"
                             onsubmit="pickUpItemForm(event)" autocomplete="off">
@@ -1050,6 +1140,26 @@
                                         <label for="diambil">Diambil oleh: <small class="text-danger">*</small></label>
                                         <input type="text" class="form-control" id="diambil" name="diambil"
                                             required>
+                                    </div>
+                                    <hr>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label for="adjustment_type">Adjustment Type:</label>
+                                                <select class="form-control" id="adjustment_type" name="adjustment_type">
+                                                    <option value="">-</option>
+                                                    <option value="in">Biaya Tambah (+)</option>
+                                                    <option value="out">Pengurangan Harga (-)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label for="adjustment_amount">Adjustment Amount:</label>
+                                                <input type="text" class="form-control" id="adjustment_amount" name="adjustment_amount"
+                                                    placeholder="0" oninput="formatRupiah(this)">
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="modal-footer">
@@ -1501,7 +1611,12 @@
 
         console.log('items', items);
 
+        let paymentMerchantsLoading = 0;
+
         getPaymentMerchant();
+        syncPaymentMerchant('#payment_method_first', '#payment_merchant_first');
+        syncPaymentMerchant('#split_payment_method_first', '#split_payment_merchant_first');
+        syncPaymentMerchant('#payment_method_second', '#payment_merchant_second');
 
         sumTotalItem();
 
@@ -1555,6 +1670,15 @@
             }
         }
 
+        function formatRupiah(input) {
+            let value = input.value.replace(/[^0-9]/g, '');
+            if (value === '') {
+                input.value = '';
+                return;
+            }
+            input.value = parseInt(value, 10).toLocaleString('id-ID');
+        }
+
         function getTypeById(nameKey, myArray) {
             for (let i = 0; i < myArray.length; i++) {
                 if (myArray[i].id === parseFloat(nameKey, 10)) {
@@ -1570,6 +1694,80 @@
         $('#payment_method_lunas').on('change', function() {
             getPaymentMerchantLunas();
         });
+
+        $('#payment_method_first').on('change', function() {
+            syncPaymentMerchant('#payment_method_first', '#payment_merchant_first');
+        });
+
+        $('#split_payment_method_first').on('change', function() {
+            syncPaymentMerchant('#split_payment_method_first', '#split_payment_merchant_first');
+        });
+
+        $('#payment_method_second').on('change', function() {
+            syncPaymentMerchant('#payment_method_second', '#payment_merchant_second');
+        });
+
+        $(document).on('change', '.adjustment-method-select', function() {
+            const paymentId = $(this).data('payment-id');
+            syncPaymentMerchant(
+                `.adjustment-method-select[data-payment-id="${paymentId}"]`,
+                `.adjustment-merchant-select[data-payment-id="${paymentId}"]`
+            );
+        });
+
+        function syncPaymentMerchant(methodSelector, merchantSelector) {
+            const method = $(methodSelector).val();
+            const merchantSelect = $(merchantSelector);
+            const selectedMerchant = merchantSelect.val();
+
+            if (!method || !merchantSelect.length) {
+                return;
+            }
+
+            merchantSelect.prop('disabled', true);
+            paymentMerchantsLoading++;
+            $('#btn-simpan').prop('disabled', true);
+            $.ajax({
+                url: '{{ route('order.merchant_by_payment') }}',
+                type: 'GET',
+                dataType: 'json',
+                data: { payment_method: method },
+                success: function(response) {
+                    merchantSelect.empty();
+                    merchantSelect.append($('<option>', {
+                        value: '',
+                        text: 'Tidak ada penyedia / pilih opsional'
+                    }));
+
+                    let selectedExists = false;
+                    $.each(response, function(index, paymentMerchant) {
+                        const option = $('<option>', {
+                            value: paymentMerchant.id,
+                            text: paymentMerchant.name
+                        });
+                        if (String(paymentMerchant.id) === String(selectedMerchant)) {
+                            option.prop('selected', true);
+                            selectedExists = true;
+                        }
+                        merchantSelect.append(option);
+                    });
+
+                    if (!selectedExists && response.length > 0) {
+                        merchantSelect.val(String(response[0].id));
+                    } else if (!selectedExists) {
+                        merchantSelect.val('');
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('Gagal memuat penyedia pembayaran:', error);
+                },
+                complete: function() {
+                    merchantSelect.prop('disabled', false);
+                    paymentMerchantsLoading--;
+                    $('#btn-simpan').prop('disabled', paymentMerchantsLoading > 0);
+                }
+            });
+        }
 
         function getPaymentMerchant() {
             $.ajax({
@@ -1941,7 +2139,9 @@
                     // Handle errors
                     console.error(error);
                     const type = 'danger';
-                    const message = 'Pelanggan tidak berhasil disimpan!'
+                    const message = xhr.responseJSON && xhr.responseJSON.message
+                        ? xhr.responseJSON.message
+                        : 'Data order tidak berhasil disimpan!';
                     const alert = `
                         <div class="alert alert-${type} alert-dismissible">
                           <a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>
@@ -2230,6 +2430,9 @@
             const first_split_payment_id = $('#first_split_payment_id').val();
             const split_payment_method_first = $('#split_payment_method_first').val();
             const split_payment_merchant_first = $('#split_payment_merchant_first').val();
+            const second_payment_id = $('#second_payment_id').val();
+            const payment_method_second = $('#payment_method_second').val();
+            const payment_merchant_second = $('#payment_merchant_second').val();
             var is_delivery = $('#is_delivery').is(':checked');
             const address = $('#address_order').val();
             const link_map_address = $('#link_map_address').val();
@@ -2242,6 +2445,25 @@
             }
             const nominal1 = ($('#nominal1').val() || '').replace(/\./g, '');
             const nominal2 = ($('#nominal2').val() || '').replace(/\./g, '');
+            const adjustment_type = $('#adjustment_type').val();
+            const adjustment_amount = ($('#adjustment_amount').val() || '').replace(/\./g, '');
+
+            // Collect existing adjustment payments for update
+            const existingAdjustments = [];
+            $('input[name="adjustment_payment_ids[]"]').each(function() {
+                const paymentId = $(this).val();
+                const type = $(`select.adjustment-type-select[data-payment-id="${paymentId}"]`).val();
+                const method = $(`select.adjustment-method-select[data-payment-id="${paymentId}"]`).val();
+                const merchant = $(`select.adjustment-merchant-select[data-payment-id="${paymentId}"]`).val();
+                const amount = ($(`input.adjustment-amount-input[data-payment-id="${paymentId}"]`).val() || '').replace(/\./g, '');
+                existingAdjustments.push({
+                    id: paymentId,
+                    type: type,
+                    method: method,
+                    merchant: merchant,
+                    amount: amount
+                });
+            });
             console.log(first_payment_id)
             // $('#pembayaran').text(picked_by.length > 0 ? pembayaran.toLocaleString('id-ID') : '');
             // $('#kekurangan').text(picked_by.length > 0 ? parseInt(kekurangan, 10) - parseInt(kekuranganSisa, 10) - parseInt(discount, 10) : $('#kekurangan').text() - parseInt(discount, 10));
@@ -2259,6 +2481,9 @@
                 first_split_payment_id,
                 split_payment_method_first,
                 split_payment_merchant_first,
+                second_payment_id,
+                payment_method_second,
+                payment_merchant_second,
                 nominal1,
                 nominal2,
                 status,
@@ -2276,7 +2501,10 @@
                 is_delivery,
                 address,
                 driver_id,
-                link_map_address
+                link_map_address,
+                adjustment_type,
+                adjustment_amount,
+                existing_adjustments: existingAdjustments,
             };
 
             $.ajax({
@@ -2319,10 +2547,13 @@
                     }
                 },
                 error: function(xhr, status, error) {
-                    // Handle errors
                     console.error(error);
                     const type = 'danger';
-                    const message = 'Pelanggan tidak berhasil disimpan!'
+                    const validationErrors = xhr.responseJSON && xhr.responseJSON.errors
+                        ? Object.values(xhr.responseJSON.errors).flat().join('<br>')
+                        : '';
+                    const message = validationErrors || (xhr.responseJSON && xhr.responseJSON.message)
+                        || 'Data order tidak berhasil disimpan. Periksa log server untuk detail.';
                     const alert = `
                         <div class="alert alert-${type} alert-dismissible">
                           <a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>
@@ -2331,10 +2562,7 @@
                     `;
                     $('#alert-container').html(
                         alert
-                    ); // Ganti '#alert-container' dengan ID dari elemen tempat Anda ingin menampilkan alert
-
-                    // Tutup modal setelah selesai menyimpan data
-                    $('#modal-pickup-item').modal('hide');
+                    );
                 }
             });
 
@@ -2708,11 +2936,46 @@
                 const amount = cleanNumber($('#nominal1').val());
                 const split  = cleanNumber($('#nominal2').val());
 
-                $('#dp').val(amount + split);
+                const totalDp = amount + split;
+                $('#dp').val(formatNumber(totalDp));
                 $('#dp').trigger('input');
+
+                const total = cleanNumber($('#sub_total').text()) - cleanNumber($('#discount').val());
+                const sisa = Math.max(0, total - totalDp);
+                $('#kekurangan').text(formatNumber(sisa));
+                $('#kekurangan-sisa').val(formatNumber(sisa));
+            }
+
+            function updateAdjustmentSummary() {
+                let adjIn = 0;
+                let adjOut = 0;
+                $('input[name="adjustment_payment_ids[]"]').each(function() {
+                    const paymentId = $(this).val();
+                    const type = $(`select.adjustment-type-select[data-payment-id="${paymentId}"]`).val();
+                    const amount = cleanNumber($(`input.adjustment-amount-input[data-payment-id="${paymentId}"]`).val());
+                    if (type === 'out') {
+                        adjOut += amount;
+                    } else {
+                        adjIn += amount;
+                    }
+                });
+                const adjTotal = adjIn - adjOut;
+                const $summary = $('#adjustment-summary');
+                if (adjIn === 0 && adjOut === 0) {
+                    $summary.closest('p').hide();
+                } else {
+                    $summary.closest('p').show();
+                    $summary.text((adjTotal >= 0 ? '+' : '-') + formatNumber(Math.abs(adjTotal)));
+                    $summary.css('color', adjTotal >= 0 ? '#00a65a' : '#dd4b39');
+                }
+            }
+
+            function formatNumber(num) {
+                return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
             }
 
             $('#nominal1, #nominal2').on('keyup change', updateDp);
+            $(document).on('keyup change', '.adjustment-amount-input, .adjustment-type-select', updateAdjustmentSummary);
 
             $('#diambil').on('input', function(e) {
                 const value = $('#kekurangan-sisa').val();

@@ -40,6 +40,11 @@ Route::group(['prefix'=>'laporan'], function(){
      Route::get('/delivery-list', 'App\Http\Controllers\Order\OrderController@deliveryList')->name('laporan.delivery-list');
      Route::get('/delivery-list-sudah-diambil', 'App\Http\Controllers\Order\OrderController@deliveryListSudahDiambil')->name('laporan.delivery-list-sudah-diambil');
 
+     Route::get('/pengambilan', 'App\Http\Controllers\PengambilanReport\PengambilanReportController@index')->name('laporan.pengambilan');
+     Route::get('/pengambilan-data', 'App\Http\Controllers\PengambilanReport\PengambilanReportController@data')->name('laporan.pengambilan-data');
+     Route::get('/pengambilan-export-csv', 'App\Http\Controllers\PengambilanReport\PengambilanReportController@exportCsv')->name('laporan.pengambilan-export-csv');
+     Route::get('/pengambilan-export-excel', 'App\Http\Controllers\PengambilanReport\PengambilanReportController@exportExcel')->name('laporan.pengambilan-export-excel');
+
    Route::get('/order-item-teknisi/export', 
         'App\Http\Controllers\OrderItemTeknisi\OrderItemTeknisiController@export'
     )->name('order-item-teknisi.export');

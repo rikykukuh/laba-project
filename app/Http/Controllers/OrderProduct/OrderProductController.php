@@ -260,7 +260,11 @@ class OrderProductController extends Controller
 
         $sites = Site::all();
 
-        return view('order-products.show', compact('order', 'customers', 'statuses', 'payment_methods', 'payment_merchants', 'products', 'sites', 'config'));
+        $payments = Payment::where('order_id', $id)
+            ->orderBy('id', 'asc')
+            ->get();
+
+        return view('order-products.show', compact('order', 'customers', 'statuses', 'payment_methods', 'payment_merchants', 'products', 'sites', 'config', 'payments'));
     }
 
     public function edit($id)
@@ -313,20 +317,83 @@ class OrderProductController extends Controller
 
         $order = Order::with('orderItems.orderItemPhotos')->findOrFail($id);
 
+        // Update existing adjustment payments
+        $existingAdjustments = $request->existing_adjustments;
+        if (is_array($existingAdjustments)) {
+            foreach ($existingAdjustments as $adj) {
+                if (empty($adj['id'])) continue;
+
+                $adjAmount = isset($adj['amount']) ? (int) str_replace('.', '', $adj['amount']) : 0;
+                $adjType = $adj['type'] ?? null;
+                $adjMethod = $adj['method'] ?? null;
+                $adjMerchant = $adj['merchant'] ?? null;
+
+                if ($adjMerchant && !PaymentMerchant::where('id', $adjMerchant)
+                    ->where('payment_method_id', $adjMethod)
+                    ->exists()) {
+                    return response()->json([
+                        'message' => 'Penyedia pembayaran adjustment tidak sesuai dengan metode pembayaran.',
+                    ], 422);
+                }
+
+                $paymentType = $adjType === 'in' ? Payment::TYPE_ADJUSTMENT_IN : Payment::TYPE_ADJUSTMENT_OUT;
+
+                $adjPayment = Payment::where('order_id', $order->id)
+                    ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
+                    ->find($adj['id']);
+
+                if ($adjPayment) {
+                    $adjPayment->update([
+                        'payment_type' => $paymentType,
+                        'value' => $adjAmount,
+                        'payment_method_id' => $adjMethod,
+                        'payment_merchant_id' => $adjMerchant ?: null,
+                    ]);
+                }
+            }
+        }
+
         if (!is_null($picked_by)) {
-            // $payment = Payment::create([
-            //     'order_id' => $order->id,
-            //     'payment_type' => 1,
-            //     'value' => (int) $netto,
-            //     'payment_method_id' => (int) $request->payment_method,
-            //     'payment_merchant_id' => (int) $request->payment_merchant,
-            // ]);
             $payment = Payment::where('order_id', '=', $order->id)->first();
 
-            $data->put('payment_id', $payment->id);
+            if ($payment) {
+                $payment->update([
+                    'payment_method_id' => (int) $request->payment_method,
+                    'payment_merchant_id' => (int) $request->payment_merchant,
+                ]);
+                $data->put('payment_id', $payment->id);
+            }
+
+            $adjustment_amount = $request->adjustment_amount ? (int) str_replace('.', '', $request->adjustment_amount) : 0;
+            $adjustment_type = $request->adjustment_type;
+
+            if ($adjustment_amount > 0 && $adjustment_type) {
+                $adjustmentPaymentType = $adjustment_type === 'in'
+                    ? Payment::TYPE_ADJUSTMENT_IN
+                    : Payment::TYPE_ADJUSTMENT_OUT;
+
+                Payment::create([
+                    'order_id' => $order->id,
+                    'payment_type' => $adjustmentPaymentType,
+                    'value' => $adjustment_amount,
+                    'payment_method_id' => (int) $request->payment_method,
+                    'payment_merchant_id' => (int) $request->payment_merchant,
+                ]);
+            }
         } else {
             $data->forget(['status', 'sisa_pembayaran', 'picked_by', 'picked_at']);
         }
+
+        // Recalculate uang_muka and sisa_pembayaran from payment types (exclude adjustments)
+        $allPayments = Payment::where('order_id', $order->id)->get();
+        $totalPaid = 0;
+        foreach ($allPayments as $p) {
+            if (in_array($p->payment_type, [Payment::TYPE_DP, Payment::TYPE_SPLIT_DP, Payment::TYPE_LUNAS])) {
+                $totalPaid += $p->value;
+            }
+        }
+        $data->put('uang_muka', $totalPaid);
+        $data->put('sisa_pembayaran', max(0, $netto - $totalPaid));
 
         $order->update($data->all());
 

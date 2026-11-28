@@ -369,6 +369,63 @@
                 </div>
             </div>
         </div>
+
+        @php
+            $adjustmentPayments = $payments->whereIn('payment_type', [3, 4]);
+        @endphp
+        @foreach ($adjustmentPayments as $adjPayment)
+        <div class="col-md-12 total-items">
+            <div class="box {{ $adjPayment->payment_type == 3 ? 'box-success' : 'box-danger' }}">
+                <div class="box-header">
+                    <h3 class="box-title">{{ $adjPayment->payment_type == 3 ? 'Adjustment In (Biaya Tambah)' : 'Adjustment Out (Pengurangan Harga)' }}</h3>
+                    <div class="box-tools pull-right">
+                        <button type="button" class="btn btn-box-tool" data-widget="collapse" data-toggle="tooltip"
+                            title="" data-original-title="Collapse Adjustment">
+                            <i class="fa fa-minus"></i></button>
+                    </div>
+                </div>
+                <div class="box-body">
+                    <div class="form-group">
+                        <input type="hidden" name="adjustment_payment_ids[]" value="{{ $adjPayment->id }}">
+
+                        <label>Tipe Adjustment: <small class="text-danger">*</small></label>
+                        <select class="form-control adjustment-type-select" name="adjustment_types[]" data-payment-id="{{ $adjPayment->id }}">
+                            <option value="in" {{ $adjPayment->payment_type == 3 ? 'selected' : '' }}>Biaya Tambah (+)</option>
+                            <option value="out" {{ $adjPayment->payment_type == 4 ? 'selected' : '' }}>Pengurangan Harga (-)</option>
+                        </select>
+
+                        <label>Metode Pembayaran: <small class="text-danger">*</small></label>
+                        <select class="form-control adjustment-method-select" name="adjustment_methods[]" data-payment-id="{{ $adjPayment->id }}">
+                            @foreach ($payment_methods as $payment_method)
+                                <option value="{{ $payment_method->id }}"
+                                    {{ $payment_method->id == $adjPayment->payment_method_id ? 'selected' : '' }}>
+                                    {{ $payment_method->name }}
+                                </option>
+                            @endforeach
+                        </select>
+
+                        <label>Penyedia Pembayaran: <small class="text-danger"></small></label>
+                        <select class="form-control adjustment-merchant-select" name="adjustment_merchants[]" data-payment-id="{{ $adjPayment->id }}">
+                            <option value="">Tidak ada penyedia / pilih opsional</option>
+                            @foreach ($payment_merchants->where('payment_method_id', $adjPayment->payment_method_id) as $payment_merchant)
+                                <option value="{{ $payment_merchant->id }}"
+                                    {{ $payment_merchant->id == $adjPayment->payment_merchant_id ? 'selected' : '' }}>
+                                    {{ $payment_merchant->name }}
+                                </option>
+                            @endforeach
+                        </select>
+
+                        <label>Nominal: <small class="text-danger">*</small></label>
+                        <input type="text" class="form-control adjustment-amount-input"
+                            name="adjustment_amounts[]"
+                            value="{{ number_format($adjPayment->value, null, ',', '.') }}"
+                            onkeyup="formatRupiah(this)"
+                            data-payment-id="{{ $adjPayment->id }}">
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endforeach
     </div>
 
     @if (strpos($userAgent, 'Android') !== false || strpos($userAgent, 'iPad') !== false)
@@ -384,7 +441,7 @@
                 <!-- Modal -->
                 <div id="modal-pickup-item" class="modal fade" role="dialog" data-keyboard="false"
                     data-backdrop="static">
-                    <div class="modal-dialog modal-sm">
+                    <div class="modal-dialog modal-md">
                         <!-- Modal content-->
                         <form id="pickup-item-form" action="{{ route('order-products.update', $order->id) }}"
                             method="post" onsubmit="pickUpItemForm(event)" autocomplete="off">
@@ -419,6 +476,26 @@
                                         <label for="diambil">Diambil oleh: <small class="text-danger">*</small></label>
                                         <input type="text" class="form-control" id="diambil" name="diambil"
                                             required>
+                                    </div>
+                                    <hr>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label for="adjustment_type">Adjustment Type:</label>
+                                                <select class="form-control" id="adjustment_type" name="adjustment_type">
+                                                    <option value="">-</option>
+                                                    <option value="in">Biaya Tambah (+)</option>
+                                                    <option value="out">Pengurangan Harga (-)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label for="adjustment_amount">Adjustment Amount:</label>
+                                                <input type="text" class="form-control" id="adjustment_amount" name="adjustment_amount"
+                                                    placeholder="0" oninput="formatRupiah(this)">
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="modal-footer">
@@ -474,7 +551,7 @@
                 <!-- Modal -->
                 <div id="modal-pickup-item" class="modal fade" role="dialog" data-keyboard="false"
                     data-backdrop="static">
-                    <div class="modal-dialog modal-sm">
+                    <div class="modal-dialog modal-md">
                         <!-- Modal content-->
                         <form id="pickup-item-form" action="{{ route('order-products.update', $order->id) }}"
                             method="post" onsubmit="pickUpItemForm(event)" autocomplete="off">
@@ -509,6 +586,26 @@
                                         <label for="diambil">Diambil oleh: <small class="text-danger">*</small></label>
                                         <input type="text" class="form-control" id="diambil" name="diambil"
                                             required>
+                                    </div>
+                                    <hr>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label for="adjustment_type">Adjustment Type:</label>
+                                                <select class="form-control" id="adjustment_type" name="adjustment_type">
+                                                    <option value="">-</option>
+                                                    <option value="in">Biaya Tambah (+)</option>
+                                                    <option value="out">Pengurangan Harga (-)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label for="adjustment_amount">Adjustment Amount:</label>
+                                                <input type="text" class="form-control" id="adjustment_amount" name="adjustment_amount"
+                                                    placeholder="0" oninput="formatRupiah(this)">
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="modal-footer">
@@ -623,6 +720,15 @@
             }
         }
 
+        function formatRupiah(input) {
+            let value = input.value.replace(/[^0-9]/g, '');
+            if (value === '') {
+                input.value = '';
+                return;
+            }
+            input.value = parseInt(value, 10).toLocaleString('id-ID');
+        }
+
         function getTypeById(nameKey, myArray) {
             for (let i = 0; i < myArray.length; i++) {
                 if (myArray[i].id === parseFloat(nameKey, 10)) {
@@ -633,6 +739,37 @@
 
         $('#payment_method').on('change', function() {
             getPaymentMerchant();
+        });
+
+        $(document).on('change', '.adjustment-method-select', function() {
+            const paymentId = $(this).data('payment-id');
+            const method = $(this).val();
+            const merchantSelect = $(`.adjustment-merchant-select[data-payment-id="${paymentId}"]`);
+
+            merchantSelect.prop('disabled', true);
+            $.ajax({
+                url: '{{ route('order-products.merchant_by_payment') }}',
+                type: 'GET',
+                dataType: 'json',
+                data: { payment_method: method },
+                success: function(response) {
+                    merchantSelect.empty();
+                    merchantSelect.append($('<option>', {
+                        value: '',
+                        text: 'Tidak ada penyedia / pilih opsional'
+                    }));
+                    $.each(response, function(index, paymentMerchant) {
+                        merchantSelect.append('<option value="' + paymentMerchant.id + '">' +
+                            paymentMerchant.name + '</option>');
+                    });
+                },
+                error: function(xhr, status, error) {
+                    console.error('Gagal memuat penyedia pembayaran:', error);
+                },
+                complete: function() {
+                    merchantSelect.prop('disabled', false);
+                }
+            });
         });
 
         function getPaymentMerchant() {
@@ -778,6 +915,25 @@
             const picked_at = dateInYyyyMmDdHhMmSs(new Date());
             const bruto = $('#bruto').text().replace(/\./g, '');
             const total = $('#netto').text().replace(/\./g, '');
+            const adjustment_type = $('#adjustment_type').val();
+            const adjustment_amount = $('#adjustment_amount').val().replace(/\./g, '');
+
+            // Collect existing adjustment payments for update
+            const existingAdjustments = [];
+            $('input[name="adjustment_payment_ids[]"]').each(function() {
+                const paymentId = $(this).val();
+                const type = $(`select.adjustment-type-select[data-payment-id="${paymentId}"]`).val();
+                const method = $(`select.adjustment-method-select[data-payment-id="${paymentId}"]`).val();
+                const merchant = $(`select.adjustment-merchant-select[data-payment-id="${paymentId}"]`).val();
+                const amount = ($(`input.adjustment-amount-input[data-payment-id="${paymentId}"]`).val() || '').replace(/\./g, '');
+                existingAdjustments.push({
+                    id: paymentId,
+                    type: type,
+                    method: method,
+                    merchant: merchant,
+                    amount: amount
+                });
+            });
             const status = picked_by.length > 0 ? 'DIAMBIL' : 'DIPROSES';
             // $('#pembayaran').val(picked_by.length > 0 ? pembayaran.toLocaleString('id-ID') : '');
             $('#oleh').text(picked_by);
@@ -795,7 +951,10 @@
                 payment_merchant,
                 note,
                 items,
-                status
+                status,
+                adjustment_type,
+                adjustment_amount,
+                existing_adjustments: existingAdjustments,
             };
             console.log(data);
 

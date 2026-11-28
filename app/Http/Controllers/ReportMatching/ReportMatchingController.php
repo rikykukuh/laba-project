@@ -36,6 +36,7 @@ class ReportMatchingController extends Controller
                     CASE 
                         WHEN p.payment_type = 0 THEN 'DP'
                         WHEN p.payment_type = 1 THEN 'LUNAS'
+                        WHEN p.payment_type = 2 THEN 'SPLIT DP'
                         ELSE '-'
                     END AS payment_status
                 ")

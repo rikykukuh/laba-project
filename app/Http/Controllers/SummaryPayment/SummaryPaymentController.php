@@ -31,7 +31,12 @@ class SummaryPaymentController extends Controller
         $siteId = $request->get('site_id', 'ALL');
 
         $payments = Payment::selectRaw('
-                SUM(value) as total_value,
+                SUM(
+                    CASE
+                        WHEN payments.payment_type = 4 THEN -payments.value
+                        ELSE payments.value
+                    END
+                ) as total_value,
                 payment_merchants.name as merchant_name,
                 payment_methods.name as method_name,
                 CONCAT(payment_methods.name, (IF(payment_methods.name = "Cash", "", " - ")), REPLACE(payment_merchants.name, "-", "")) as merchant_method
@@ -55,7 +60,12 @@ class SummaryPaymentController extends Controller
         }
 
         $payment_details = Payment::selectRaw('
-                SUM(value) as total_value,
+                SUM(
+                    CASE
+                        WHEN payments.payment_type = 4 THEN -payments.value
+                        ELSE payments.value
+                    END
+                ) as total_value,
                 payment_methods.name as method_name
             ')
             ->join('orders', 'payments.order_id', '=', 'orders.id')
@@ -82,6 +92,19 @@ class SummaryPaymentController extends Controller
                 payment_methods.name as payment_method_name,
                 payment_merchants.name as payment_merchant_name,
                 payments.value as payment_amount,
+                payments.payment_type,
+                CASE
+                    WHEN payments.payment_type = 0 THEN 'DP'
+                    WHEN payments.payment_type = 1 THEN 'Pelunasan'
+                    WHEN payments.payment_type = 2 THEN 'DP (Split)'
+                    WHEN payments.payment_type = 3 THEN 'Adjustment In'
+                    WHEN payments.payment_type = 4 THEN 'Adjustment Out'
+                    ELSE '-'
+                END as payment_type_label,
+                CASE
+                    WHEN payments.payment_type = 4 THEN -payments.value
+                    ELSE payments.value
+                END as total_amount,
                 orders.status as order_status
             ")
             ->join('orders', 'payments.order_id', '=', 'orders.id')
