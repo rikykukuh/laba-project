@@ -21,6 +21,8 @@ class Order extends Model
         'customer_id',
         'bruto',
         'discount',
+        'temp_adjustment',
+        'remarks_adjustment',
         'netto',
         'vat',
         'transaction_type',

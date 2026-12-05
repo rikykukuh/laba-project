@@ -891,6 +891,70 @@
         </div>
         @endforeach
 
+        @if($adjustmentCount == 0 && $order->status != 'DIAMBIL')
+        <div class="col-md-12 total-items">
+            <div class="box box-warning">
+                <div class="box-header with-border">
+                    <h3 class="box-title">Tambahan (Adjustment Sementara)</h3>
+                    <div class="box-tools pull-right">
+                        <button type="button" class="btn btn-box-tool" data-widget="collapse" data-toggle="tooltip"
+                            title="" data-original-title="Collapse Form Tambahan">
+                            <i class="fa fa-minus"></i></button>
+                    </div>
+                </div>
+                <div class="box-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Tipe Adjustment</label>
+                                <select class="form-control" id="temp_adjustment_type">
+                                    <option value="in" {{ $order->temp_adjustment >= 0 ? 'selected' : '' }}>Biaya Tambah (+)</option>
+                                    <option value="out" {{ $order->temp_adjustment < 0 ? 'selected' : '' }}>Pengurangan Harga (-)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Nominal</label>
+                                <input type="text" class="form-control" id="temp_adjustment_amount"
+                                    value="{{ $order->temp_adjustment != 0 ? number_format(abs($order->temp_adjustment), null, ',', '.') : '' }}"
+                                    placeholder="0"
+                                    oninput="formatRupiah(this)">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Keterangan</label>
+                                <input type="text" class="form-control" id="temp_adjustment_remarks"
+                                    value="{{ $order->remarks_adjustment ?? '' }}"
+                                    placeholder="Alasan adjustment (opsional)">
+                            </div>
+                        </div>
+                    </div>
+                    <small class="text-muted">
+                        <i class="fa fa-info-circle"></i> Akan otomatis tersimpan saat klik tombol Simpan / Ambil. Setelah adjustment dibayar sebagai payment, blok ini hanya menampilkan keterangan.
+                    </small>
+                </div>
+            </div>
+        </div>
+        @elseif($adjustmentCount > 0 && !empty($order->remarks_adjustment))
+        <div class="col-md-12 total-items">
+            <div class="box box-default">
+                <div class="box-header with-border">
+                    <h3 class="box-title">Tambahan</h3>
+                    <div class="box-tools pull-right">
+                        <button type="button" class="btn btn-box-tool" data-widget="collapse" data-toggle="tooltip"
+                            title="" data-original-title="Collapse Form Tambahan">
+                            <i class="fa fa-minus"></i></button>
+                    </div>
+                </div>
+                <div class="box-body">
+                    <p class="margin-b-0"><b>Keterangan: </b>{{ $order->remarks_adjustment }}</p>
+                </div>
+            </div>
+        </div>
+        @endif
+
         <div class="col-md-12 total-items">
             <div class="box box-primary">
                 <div class="box-header with-border">
@@ -915,20 +979,26 @@
                         <p class="margin-b-2"><b>Total: </b><span
                                 id="pembayaran">{{ $order->status == 'DIAMBIL' ? number_format($order->sisa_pembayaran, null, ',', '.') : null }}</span>
                         </p>
-                        <p class="margin-b-2"><b>Pembayaran diterima: </b><input type="text" id="dp"
-                                name="dp" @cannot('root-dev') readonly @endcannot value="{{ number_format($order->uang_muka, null, ',', '.') }}"
-                                class="form-control" style="display: inline"></p>
                         <p class="margin-b-2"><b>Kekurangan: </b><span
                                 id="kekurangan">{{ number_format($order->sisa_pembayaran, null, ',', '.') }}</span></p>
                         @php
                             $adjIn = $payments->where('payment_type', \App\Models\Payment::TYPE_ADJUSTMENT_IN)->sum('value');
                             $adjOut = $payments->where('payment_type', \App\Models\Payment::TYPE_ADJUSTMENT_OUT)->sum('value');
                             $adjTotal = $adjIn - $adjOut;
+                            $dpWithAdj = $order->uang_muka + $adjTotal;
                         @endphp
                         @if($adjIn > 0 || $adjOut > 0)
                         <p class="margin-b-2"><b>Adjustment: </b><span
                                 id="adjustment-summary" style="color: {{ $adjTotal >= 0 ? '#00a65a' : '#dd4b39' }};">{{ $adjTotal >= 0 ? '+' : '-' }}{{ number_format(abs($adjTotal), null, ',', '.') }}</span></p>
                         @endif
+                        <p class="margin-b-2"><b>Pembayaran diterima: </b><span
+                                id="dp">{{ number_format($dpWithAdj, null, ',', '.') }}</span></p>
+                        <input type="hidden" id="dp-base" value="{{ $order->uang_muka }}">
+                        @php
+                            $grandTotal = ($order->status == 'DIAMBIL' ? $order->sisa_pembayaran : ($order->total - $order->discount)) + $adjTotal;
+                        @endphp
+                        <p class="margin-b-2"><b>Grand Total: </b><span
+                                id="grand-total" style="color: #3c8dbc;">{{ number_format($grandTotal, null, ',', '.') }}</span></p>
                     </form>
                 </div>
             </div>
@@ -951,6 +1021,20 @@
                 </button>
 
                 <!-- Modal -->
+                @php
+                    $originalInvoice = $order->bruto - $order->discount;
+                    $adjInTotal = $adjustmentPayments->where('payment_type', 3)->sum('value');
+                    $adjOutTotal = $adjustmentPayments->where('payment_type', 4)->sum('value');
+                    $adjNetTotal = $adjInTotal - $adjOutTotal;
+                    if ($adjustmentCount == 0 && $order->temp_adjustment != 0) {
+                        $adjNetTotal = $order->temp_adjustment;
+                    }
+                    $finalInvoice = $originalInvoice + $adjNetTotal;
+                    $dpTotal = $payments->whereIn('payment_type', [0, 2])->sum('value');
+                    $lunasTotal = $payments->where('payment_type', 1)->sum('value');
+                    $totalPaid = $dpTotal + $lunasTotal;
+                    $kekurangan = $finalInvoice - $totalPaid;
+                @endphp
                 <div id="modal-pickup-item" class="modal fade" role="dialog" data-keyboard="false"
                     data-backdrop="static">
                     <div class="modal-dialog modal-md">
@@ -963,6 +1047,60 @@
                                     <h4 class="modal-title">Form Ambil Barang</h4>
                                 </div>
                                 <div class="modal-body">
+                                    <div class="form-group">
+                                        <label>Original Invoice:</label>
+                                        <input type="text" class="form-control" id="pickup-original-invoice"
+                                            value="Rp. {{ number_format($originalInvoice, null, ',', '.') }}"
+                                            data-value="{{ $originalInvoice }}"
+                                            readonly>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Adjustment Type:</label>
+                                                <input type="text" class="form-control" id="adjustment_type_display"
+                                                    value="{{ $adjNetTotal > 0 ? 'Biaya Tambah (+)' : ($adjNetTotal < 0 ? 'Pengurangan Harga (-)' : '-') }}"
+                                                    readonly>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Adjustment Amount:</label>
+                                                <input type="text" class="form-control" id="adjustment_amount_display"
+                                                    value="{{ $adjNetTotal != 0 ? number_format(abs($adjNetTotal), null, ',', '.') : '0' }}"
+                                                    data-value="{{ abs($adjNetTotal) }}"
+                                                    readonly>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Final Invoice:</label>
+                                        <input type="text" class="form-control text-bold" id="pickup-final-invoice"
+                                            value="Rp. {{ number_format($finalInvoice, null, ',', '.') }}"
+                                            readonly>
+                                    </div>
+                                    <hr>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Sudah Dibayar:</label>
+                                                <input type="text" class="form-control" id="pickup-total-paid"
+                                                    value="Rp. {{ number_format($totalPaid, null, ',', '.') }}"
+                                                    data-value="{{ $totalPaid }}"
+                                                    readonly>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Kekurangan Pembayaran (yang harus dibayar): <small class="text-danger">*</small></label>
+                                                <input type="text" class="form-control text-bold text-red" id="kekurangan-sisa"
+                                                    name="kekurangan"
+                                                    value="{{ number_format($kekurangan, null, ',', '.') }}"
+                                                    readonly required>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <hr>
                                     <div class="form-group">
                                         <label for="payment_method">Metode Pembayaran: <small
                                                 class="text-danger">*</small></label>
@@ -985,36 +1123,9 @@
                                         </select>
                                     </div>
                                     <div class="form-group">
-                                        <label for="kekurangan">Kekurangan: <small class="text-danger">*</small></label>
-                                        <input type="text" class="form-control" id="kekurangan-sisa"
-                                            name="kekurangan"
-                                            value="{{ number_format($order->orderItems->sum('netto') - $order->uang_muka, null, ',', '.') }}"
-                                            readonly required>
-                                    </div>
-                                    <div class="form-group">
                                         <label for="diambil">Diambil oleh: <small class="text-danger">*</small></label>
                                         <input type="text" class="form-control" id="diambil" name="diambil"
                                             required>
-                                    </div>
-                                    <hr>
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="form-group">
-                                                <label for="adjustment_type">Adjustment Type:</label>
-                                                <select class="form-control" id="adjustment_type" name="adjustment_type">
-                                                    <option value="">-</option>
-                                                    <option value="in">Biaya Tambah (+)</option>
-                                                    <option value="out">Pengurangan Harga (-)</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="form-group">
-                                                <label for="adjustment_amount">Adjustment Amount:</label>
-                                                <input type="text" class="form-control" id="adjustment_amount" name="adjustment_amount"
-                                                    placeholder="0" oninput="formatRupiah(this)">
-                                            </div>
-                                        </div>
                                     </div>
                                 </div>
                                 <div class="modal-footer">
@@ -1102,6 +1213,20 @@
                     <span>Lunas</span>
                 </button>
                 <!-- Modal -->
+                @php
+                    $originalInvoice = $order->bruto - $order->discount;
+                    $adjInTotal = $adjustmentPayments->where('payment_type', 3)->sum('value');
+                    $adjOutTotal = $adjustmentPayments->where('payment_type', 4)->sum('value');
+                    $adjNetTotal = $adjInTotal - $adjOutTotal;
+                    if ($adjustmentCount == 0 && $order->temp_adjustment != 0) {
+                        $adjNetTotal = $order->temp_adjustment;
+                    }
+                    $finalInvoice = $originalInvoice + $adjNetTotal;
+                    $dpTotal = $payments->whereIn('payment_type', [0, 2])->sum('value');
+                    $lunasTotal = $payments->where('payment_type', 1)->sum('value');
+                    $totalPaid = $dpTotal + $lunasTotal;
+                    $kekurangan = $finalInvoice - $totalPaid;
+                @endphp
                 <div id="modal-pickup-item" class="modal fade" role="dialog" data-keyboard="false"
                     data-backdrop="static">
                     <div class="modal-dialog modal-md">
@@ -1114,6 +1239,60 @@
                                     <h4 class="modal-title">Form Ambil Barang</h4>
                                 </div>
                                 <div class="modal-body">
+                                    <div class="form-group">
+                                        <label>Original Invoice:</label>
+                                        <input type="text" class="form-control" id="pickup-original-invoice"
+                                            value="Rp. {{ number_format($originalInvoice, null, ',', '.') }}"
+                                            data-value="{{ $originalInvoice }}"
+                                            readonly>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Adjustment Type:</label>
+                                                <input type="text" class="form-control" id="adjustment_type_display"
+                                                    value="{{ $adjNetTotal > 0 ? 'Biaya Tambah (+)' : ($adjNetTotal < 0 ? 'Pengurangan Harga (-)' : '-') }}"
+                                                    readonly>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Adjustment Amount:</label>
+                                                <input type="text" class="form-control" id="adjustment_amount_display"
+                                                    value="{{ $adjNetTotal != 0 ? number_format(abs($adjNetTotal), null, ',', '.') : '0' }}"
+                                                    data-value="{{ abs($adjNetTotal) }}"
+                                                    readonly>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Final Invoice:</label>
+                                        <input type="text" class="form-control text-bold" id="pickup-final-invoice"
+                                            value="Rp. {{ number_format($finalInvoice, null, ',', '.') }}"
+                                            readonly>
+                                    </div>
+                                    <hr>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Sudah Dibayar:</label>
+                                                <input type="text" class="form-control" id="pickup-total-paid"
+                                                    value="Rp. {{ number_format($totalPaid, null, ',', '.') }}"
+                                                    data-value="{{ $totalPaid }}"
+                                                    readonly>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Kekurangan Pembayaran (yang harus dibayar): <small class="text-danger">*</small></label>
+                                                <input type="text" class="form-control text-bold text-red" id="kekurangan-sisa"
+                                                    name="kekurangan"
+                                                    value="{{ number_format($kekurangan, null, ',', '.') }}"
+                                                    readonly required>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <hr>
                                     <div class="form-group">
                                         <label for="payment_method">Metode Pembayaran: <small
                                                 class="text-danger">*</small></label>
@@ -1136,46 +1315,12 @@
                                         </select>
                                     </div>
                                     <div class="form-group">
-                                        <label for="kekurangan">Kekurangan: <small class="text-danger">*</small></label>
-                                        <input type="text" class="form-control" id="kekurangan-sisa"
-                                            name="kekurangan"
-                                            value="{{ number_format($order->orderItems->sum('netto') - $order->uang_muka, null, ',', '.') }}"
-                                            readonly required>
-                                    </div>
-                                    <div class="form-group">
                                         <label for="diambil">Diambil oleh: <small class="text-danger">*</small></label>
                                         <input type="text" class="form-control" id="diambil" name="diambil"
                                             required>
                                     </div>
-                                    <hr>
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="form-group">
-                                                <label for="adjustment_type">Adjustment Type:</label>
-                                                <select class="form-control" id="adjustment_type" name="adjustment_type">
-                                                    <option value="">-</option>
-                                                    <option value="in">Biaya Tambah (+)</option>
-                                                    <option value="out">Pengurangan Harga (-)</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="form-group">
-                                                <label for="adjustment_amount">Adjustment Amount:</label>
-                                                <input type="text" class="form-control" id="adjustment_amount" name="adjustment_amount"
-                                                    placeholder="0" oninput="formatRupiah(this)">
-                                            </div>
-                                        </div>
-                                    </div>
                                 </div>
                                 <div class="modal-footer">
-                                    {{-- <button type="reset" class="btn btn-danger pull-left" --}}
-                                    {{--     onclick="document.getElementById('add-customer-form').reset();document.querySelector('#add-customer-form #name').focus()">Reset --}}
-                                    {{--     Form</button> --}}
-                                    {{-- <button type="button" class="btn btn-default" data-dismiss="modal" --}}
-                                    {{--     onclick="document.getElementById('add-customer-form').reset();document.querySelector('#add-customer-form #name').focus()" --}}
-                                    {{--     style="margin-right: 15px;">Simpan Form</button> --}}
-                                    {{-- <button type="submit" class="btn btn-primary">Submit Form</button> --}}
                                     <button type="button" class="btn btn-default margin-r-5"
                                         data-dismiss="modal">Batalkan</button>
                                     <button type="submit" class="btn bg-purple" id="btn-ambil">Ambil</button>
@@ -1729,6 +1874,29 @@
             toggleDelivery();
         });
 
+        $('#modal-pickup-item').on('show.bs.modal', function() {
+            const tempAdjType = $('#temp_adjustment_type').val();
+            const tempAdjAmountStr = ($('#temp_adjustment_amount').val() || '').replace(/\./g, '');
+            const tempAdjAmount = parseFloat(tempAdjAmountStr) || 0;
+
+            if (tempAdjAmount > 0 && tempAdjType) {
+                const adjNet = tempAdjType === 'in' ? tempAdjAmount : -tempAdjAmount;
+                $('#adjustment_type_display').val(tempAdjType === 'in' ? 'Biaya Tambah (+)' : 'Pengurangan Harga (-)');
+                $('#adjustment_amount_display').val(tempAdjAmount.toLocaleString('id-ID'));
+                $('#adjustment_amount_display').data('value', tempAdjAmount);
+            }
+
+            setTimeout(function() {
+                updatePickupFinal();
+                const diambilVal = $('#diambil').val().trim();
+                const kekuranganVal = $('#kekurangan-sisa').val();
+                const kekuranganNum = parseInt(kekuranganVal.replace(/\./g, '')) || 0;
+                if (diambilVal !== '' && kekuranganNum >= 0) {
+                    $('#btn-ambil').removeAttr('disabled');
+                }
+            }, 50);
+        });
+
         const status = "{{ $order->status }}";
         if (status.toLowerCase() === 'diambil') {
             $('#btn-add-customer, #btn-add-item, #customer, #site_id, #btn-pickup, .btn-remove, #btn-lunas')
@@ -1750,6 +1918,30 @@
                 return;
             }
             input.value = parseInt(value, 10).toLocaleString('id-ID');
+        }
+
+        function updatePickupFinal() {
+            const original = parseFloat($('#pickup-original-invoice').data('value')) || 0;
+            const totalPaid = parseFloat($('#pickup-total-paid').data('value')) || 0;
+            const adjAmount = parseFloat($('#adjustment_amount_display').data('value')) || 0;
+            const adjTypeText = $('#adjustment_type_display').val();
+
+            let adjValue = 0;
+            if (adjTypeText && adjTypeText.indexOf('Biaya Tambah') !== -1) adjValue = adjAmount;
+            else if (adjTypeText && adjTypeText.indexOf('Pengurangan') !== -1) adjValue = -adjAmount;
+
+            const finalInvoice = original + adjValue;
+            const kekurangan = finalInvoice - totalPaid;
+
+            $('#pickup-final-invoice').val('Rp. ' + finalInvoice.toLocaleString('id-ID'));
+            $('#kekurangan-sisa').val(kekurangan.toLocaleString('id-ID'));
+
+            const diambilVal = $('#diambil').val().trim();
+            if (diambilVal !== '' && kekurangan >= 0) {
+                $('#btn-ambil').removeAttr('disabled');
+            } else if (diambilVal === '') {
+                $('#btn-ambil').attr('disabled', true);
+            }
         }
 
         function getTypeById(nameKey, myArray) {
@@ -2561,7 +2753,7 @@
             const picked_at = dateInYyyyMmDdHhMmSs(new Date());
             const bruto = $('#sub_total').text().replace(/\./g, '');
             const discount = $('#discount').val() === '' ? 0 : $('#discount').val().replace(/\./g, '');
-            const dp = $('#dp').val().replace(/\./g, '');
+            const dp = $('#dp').text().replace(/\./g, '');
             const kekurangan = $('#kekurangan').text().replace(/\./g, '');
             const kekuranganSisa = picked_by.length > 0 ? $('#kekurangan-sisa').val().replace(/\./g, '') : 0;
             const pembayaran = parseInt(kekuranganSisa, 10);
@@ -2593,6 +2785,10 @@
             const nominal2 = ($('#nominal2').val() || '').replace(/\./g, '');
             const adjustment_type = $('#adjustment_type').val();
             const adjustment_amount = ($('#adjustment_amount').val() || '').replace(/\./g, '');
+
+            const temp_adjustment_type = $('#temp_adjustment_type').val();
+            const temp_adjustment_amount = ($('#temp_adjustment_amount').val() || '').replace(/\./g, '');
+            const temp_adjustment_remarks = $('#temp_adjustment_remarks').val();
 
             // Collect existing adjustment payments for update
             const existingAdjustments = [];
@@ -2651,6 +2847,9 @@
                 adjustment_type,
                 adjustment_amount,
                 existing_adjustments: existingAdjustments,
+                temp_adjustment_type,
+                temp_adjustment_amount,
+                temp_adjustment_remarks,
             };
 
             $('#btn-ambil, #btn-simpan').attr('disabled', true);
@@ -2917,23 +3116,29 @@
             $('#sub_total').text(total.toLocaleString('id-ID'));
             const total_expense = parseInt(total, 10);
             $('#discount').val(discount.toLocaleString('id-ID'));
-            const dp = $('#dp').val().replace(/\./g, '');
+            const dpBase = parseInt($('#dp-base').val(), 10) || 0;
             $('#pembayaran').text(parseInt(total - discount).toLocaleString('id-ID'));
 
-            // Hapus semua karakter selain digit
-            let digitsOnly = dp.replace(/\D/g, '');
-
-            total = (total_expense - parseInt(digitsOnly, 10) - parseInt(discount, 10));
-
-            // Format angka dengan menambahkan titik setiap 3 digit dari kanan ke kiri
-            let formattedNumber = digitsOnly.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-
-            // Update nilai input dengan angka yang diformat
-            $('#dp').val(formattedNumber);
+            total = (total_expense - dpBase - parseInt(discount, 10));
 
             const kekurangan = !isNaN(total) ? total.toLocaleString('id-ID') : '-';
             $('#kekurangan').text(kekurangan);
             $('#kekurangan-sisa').val(kekurangan);
+
+            const adjText = $('#adjustment-summary').text();
+            let adjTotal = 0;
+            if (adjText && adjText.trim() !== '') {
+                adjTotal = parseInt(adjText.replace(/\./g, ''), 10) || 0;
+                if (adjText.trim().startsWith('-')) {
+                    adjTotal = -adjTotal;
+                }
+            }
+            const baseTotal = parseInt($('#pembayaran').text().replace(/\./g, ''), 10) || 0;
+            const grandTotal = baseTotal + adjTotal;
+            $('#grand-total').text(grandTotal.toLocaleString('id-ID'));
+
+            const dpWithAdj = dpBase + adjTotal;
+            $('#dp').text(dpWithAdj.toLocaleString('id-ID'));
         }
 
         function padTwoDigits(num) {
@@ -3091,13 +3296,26 @@
                 const split  = cleanNumber($('#nominal2').val());
 
                 const totalDp = amount + split;
-                $('#dp').val(formatNumber(totalDp));
+                $('#dp-base').val(totalDp);
+                const adjText = $('#adjustment-summary').text();
+                let adjTotal = 0;
+                if (adjText && adjText.trim() !== '') {
+                    adjTotal = cleanNumber(adjText);
+                    if (adjText.trim().startsWith('-')) {
+                        adjTotal = -adjTotal;
+                    }
+                }
+                $('#dp').text(formatNumber(totalDp + adjTotal));
                 $('#dp').trigger('input');
 
                 const total = cleanNumber($('#sub_total').text()) - cleanNumber($('#discount').val());
                 const sisa = Math.max(0, total - totalDp);
                 $('#kekurangan').text(formatNumber(sisa));
                 $('#kekurangan-sisa').val(formatNumber(sisa));
+
+                const baseTotal = cleanNumber($('#pembayaran').text());
+                const grandTotal = baseTotal + adjTotal;
+                $('#grand-total').text(formatNumber(grandTotal));
             }
 
             function updateAdjustmentSummary() {
@@ -3122,6 +3340,16 @@
                     $summary.text((adjTotal >= 0 ? '+' : '-') + formatNumber(Math.abs(adjTotal)));
                     $summary.css('color', adjTotal >= 0 ? '#00a65a' : '#dd4b39');
                 }
+                updateGrandTotal(adjTotal);
+
+                const dpBase = cleanNumber($('#dp-base').val());
+                $('#dp').text(formatNumber(dpBase + adjTotal));
+            }
+
+            function updateGrandTotal(adjTotal) {
+                const baseTotal = cleanNumber($('#pembayaran').text());
+                const grandTotal = baseTotal + adjTotal;
+                $('#grand-total').text(formatNumber(grandTotal));
             }
 
             function formatNumber(num) {
@@ -3132,18 +3360,11 @@
             $(document).on('keyup change', '.adjustment-amount-input, .adjustment-type-select', updateAdjustmentSummary);
 
             $('#diambil').on('input', function(e) {
-                const value = $('#kekurangan-sisa').val();
-                console.log('test');
-                // Hapus semua karakter selain digit
-                let digitsOnly = value.replace(/\D/g, '');
+                const diambilVal = $(this).val().trim();
+                const kekuranganVal = $('#kekurangan-sisa').val();
+                const kekuranganNum = parseInt(kekuranganVal.replace(/\./g, '')) || 0;
 
-                // Format angka dengan menambahkan titik setiap 3 digit dari kanan ke kiri
-                let kekuranganSisa = digitsOnly.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-
-                const kekurangan = $('#kekurangan').text();
-                console.log(kekurangan);
-                console.log(kekuranganSisa);
-                if (kekurangan === kekuranganSisa) {
+                if (diambilVal !== '' && kekuranganNum >= 0) {
                     $('#btn-ambil').removeAttr('disabled');
                 } else {
                     $('#btn-ambil').attr('disabled', true);

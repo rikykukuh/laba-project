@@ -9,6 +9,8 @@ use App\Models\Site;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Yajra\DataTables\DataTables;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\PengambilanReportExport;
 
 class PengambilanReportController extends Controller
 {
@@ -64,8 +66,10 @@ class PengambilanReportController extends Controller
                     ? Carbon::parse($order->picked_at)->format('d-m-Y H:i')
                     : '-';
             })
-            ->addColumn('nama_pelanggan', function ($order) {
-                return $order->customer->name ?? $order->name ?? '-';
+            ->addColumn('tanggal_dibuat', function ($order) {
+                return $order->created_at
+                    ? Carbon::parse($order->created_at)->format('d-m-Y H:i')
+                    : '-';
             })
             ->addColumn('nomor_bon', function ($order) {
                 return $order->number_ticket ?? '-';
@@ -108,15 +112,6 @@ class PengambilanReportController extends Controller
                     ->first();
                 return $adj ? Carbon::parse($adj->created_at)->format('d-m-Y H:i') : '-';
             })
-            ->addColumn('total_akhir', function ($order) {
-                $adjIn = Payment::where('order_id', $order->id)
-                    ->where('payment_type', Payment::TYPE_ADJUSTMENT_IN)
-                    ->sum('value');
-                $adjOut = Payment::where('order_id', $order->id)
-                    ->where('payment_type', Payment::TYPE_ADJUSTMENT_OUT)
-                    ->sum('value');
-                return ($order->bruto - $order->discount) + ($adjIn - $adjOut);
-            })
             ->addColumn('dp', function ($order) {
                 return Payment::where('order_id', $order->id)
                     ->where('payment_type', Payment::TYPE_DP)
@@ -139,12 +134,26 @@ class PengambilanReportController extends Controller
                     ->where('payment_type', Payment::TYPE_LUNAS)
                     ->sum('value');
             })
-            ->addColumn('tanggal_pelunasan', function ($order) {
+            ->addColumn('pelunasan_adj', function ($order) {
                 $lunas = Payment::where('order_id', $order->id)
                     ->where('payment_type', Payment::TYPE_LUNAS)
-                    ->orderBy('created_at', 'asc')
-                    ->first();
-                return $lunas ? Carbon::parse($lunas->created_at)->format('d-m-Y H:i') : '-';
+                    ->sum('value');
+                $adjIn = Payment::where('order_id', $order->id)
+                    ->where('payment_type', Payment::TYPE_ADJUSTMENT_IN)
+                    ->sum('value');
+                $adjOut = Payment::where('order_id', $order->id)
+                    ->where('payment_type', Payment::TYPE_ADJUSTMENT_OUT)
+                    ->sum('value');
+                return $lunas + ($adjIn - $adjOut);
+            })
+            ->addColumn('grand_total', function ($order) {
+                $adjIn = Payment::where('order_id', $order->id)
+                    ->where('payment_type', Payment::TYPE_ADJUSTMENT_IN)
+                    ->sum('value');
+                $adjOut = Payment::where('order_id', $order->id)
+                    ->where('payment_type', Payment::TYPE_ADJUSTMENT_OUT)
+                    ->sum('value');
+                return ($order->bruto - $order->discount) + ($adjIn - $adjOut);
             })
             ->addColumn('action', function ($order) {
                 return '<a href="' . route('orders.show', $order->id) . '" target="_blank" class="btn btn-xs btn-primary"><i class="fa fa-eye"></i> Buka</a>';
@@ -274,6 +283,9 @@ class PengambilanReportController extends Controller
             fclose($file);
         };
 
+        if (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         return response()->stream($callback, 200, $headers);
     }
 
@@ -302,91 +314,8 @@ class PengambilanReportController extends Controller
             ->orderBy('id', 'desc')
             ->get();
 
-        $filename = 'laporan-pengambilan-' . date('YmdHis') . '.xls';
+        $filename = 'laporan-pengambilan-' . date('YmdHis') . '.xlsx';
 
-        $headers = [
-            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ];
-
-        $callback = function () use ($orders) {
-            echo '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
-            echo '<head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Laporan Pengambilan</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head>';
-            echo '<body><table border="1">';
-            echo '<tr>';
-            echo '<th>No</th>';
-            echo '<th>Tanggal Pengambilan</th>';
-            echo '<th>Nama Pelanggan</th>';
-            echo '<th>Nomor Bon</th>';
-            echo '<th>Total Reparasi</th>';
-            echo '<th>Diskon</th>';
-            echo '<th>Adjustment 1</th>';
-            echo '<th>Tanggal Adj 1</th>';
-            echo '<th>Adjustment 2</th>';
-            echo '<th>Tanggal Adj 2</th>';
-            echo '<th>Total Akhir</th>';
-            echo '<th>DP</th>';
-            echo '<th>DP Split</th>';
-            echo '<th>Tanggal DP</th>';
-            echo '<th>Pelunasan</th>';
-            echo '<th>Tanggal Pelunasan</th>';
-            echo '<th>Status</th>';
-            echo '</tr>';
-
-            foreach ($orders as $index => $order) {
-                $adjIn = Payment::where('order_id', $order->id)
-                    ->where('payment_type', Payment::TYPE_ADJUSTMENT_IN)
-                    ->sum('value');
-                $adjOut = Payment::where('order_id', $order->id)
-                    ->where('payment_type', Payment::TYPE_ADJUSTMENT_OUT)
-                    ->sum('value');
-                $adjustment = $adjIn - $adjOut;
-
-                $adjPayments = Payment::where('order_id', $order->id)
-                    ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
-                    ->orderBy('id', 'asc')
-                    ->get();
-                $adj1 = $adjPayments->get(0);
-                $adj2 = $adjPayments->get(1);
-                $adj1Val = $adj1 ? ($adj1->payment_type == Payment::TYPE_ADJUSTMENT_IN ? $adj1->value : -$adj1->value) : 0;
-                $adj2Val = $adj2 ? ($adj2->payment_type == Payment::TYPE_ADJUSTMENT_IN ? $adj2->value : -$adj2->value) : 0;
-
-                $dp = Payment::where('order_id', $order->id)
-                    ->where('payment_type', Payment::TYPE_DP)
-                    ->orderBy('created_at', 'asc')
-                    ->first();
-                $dpSplit = Payment::where('order_id', $order->id)
-                    ->where('payment_type', Payment::TYPE_SPLIT_DP)
-                    ->sum('value');
-                $lunas = Payment::where('order_id', $order->id)
-                    ->where('payment_type', Payment::TYPE_LUNAS)
-                    ->orderBy('created_at', 'asc')
-                    ->first();
-
-                echo '<tr>';
-                echo '<td>' . ($index + 1) . '</td>';
-                echo '<td>' . ($order->picked_at ? Carbon::parse($order->picked_at)->format('d-m-Y H:i') : '-') . '</td>';
-                echo '<td>' . htmlspecialchars($order->customer->name ?? $order->name ?? '-') . '</td>';
-                echo '<td>' . htmlspecialchars($order->number_ticket ?? '-') . '</td>';
-                echo '<td>' . ($order->bruto ?? 0) . '</td>';
-                echo '<td>' . ($order->discount ?? 0) . '</td>';
-                echo '<td>' . $adj1Val . '</td>';
-                echo '<td>' . ($adj1 ? Carbon::parse($adj1->created_at)->format('d-m-Y H:i') : '-') . '</td>';
-                echo '<td>' . $adj2Val . '</td>';
-                echo '<td>' . ($adj2 ? Carbon::parse($adj2->created_at)->format('d-m-Y H:i') : '-') . '</td>';
-                echo '<td>' . (($order->bruto - $order->discount) + $adjustment) . '</td>';
-                echo '<td>' . ($dp->value ?? 0) . '</td>';
-                echo '<td>' . $dpSplit . '</td>';
-                echo '<td>' . ($dp ? Carbon::parse($dp->created_at)->format('d-m-Y H:i') : '-') . '</td>';
-                echo '<td>' . ($lunas->value ?? 0) . '</td>';
-                echo '<td>' . ($lunas ? Carbon::parse($lunas->created_at)->format('d-m-Y H:i') : '-') . '</td>';
-                echo '<td>' . htmlspecialchars($order->status ?? '-') . '</td>';
-                echo '</tr>';
-            }
-
-            echo '</table></body></html>';
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return Excel::download(new PengambilanReportExport($orders), $filename);
     }
 }

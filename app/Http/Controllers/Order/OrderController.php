@@ -872,7 +872,9 @@ class OrderController extends Controller
         $link_map_address = $request->link_map_address;
         $payment_method_id = $request->payment_method ?: null;
         $payment_merchant_id = $request->payment_merchant ?: null;
-
+        $temp_adjustment_type = $request->temp_adjustment_type;
+        $temp_adjustment_amount = $request->temp_adjustment_amount ? (int) str_replace('.', '', $request->temp_adjustment_amount) : 0;
+        $temp_adjustment_remarks = $request->temp_adjustment_remarks ?? null;
 
         $nettoItem = $bruto - $discount;
         $vatItem = calculate_included_vat($nettoItem, $config->vat);
@@ -897,7 +899,11 @@ class OrderController extends Controller
             'is_delivery' => $is_delivery,
             'address' => $address,
             'link_map_address' => $link_map_address,
-            'driver_id' => $driver_id
+            'driver_id' => $driver_id,
+            'temp_adjustment' => $temp_adjustment_type && $temp_adjustment_amount > 0
+                ? ($temp_adjustment_type === 'in' ? $temp_adjustment_amount : -$temp_adjustment_amount)
+                : 0,
+            'remarks_adjustment' => $temp_adjustment_remarks,
         ]);
 
         $paymentData = $request->validate([
@@ -1007,19 +1013,39 @@ class OrderController extends Controller
             if (!is_null($picked_by)) {
                 $sisa_pembayaran_int = (int) str_replace('.', '', $sisa_pembayaran);
 
-                if ($sisa_pembayaran_int > 0) {
+                $adjustment_amount = $request->adjustment_amount ? (int) str_replace('.', '', $request->adjustment_amount) : 0;
+                $adjustment_type = $request->adjustment_type;
+
+                if (!$adjustment_amount) {
+                    $existingAdjCount = Payment::where('order_id', $order->id)
+                        ->whereIn('payment_type', [Payment::TYPE_ADJUSTMENT_IN, Payment::TYPE_ADJUSTMENT_OUT])
+                        ->count();
+                    if ($existingAdjCount == 0) {
+                        if ($temp_adjustment_amount > 0 && $temp_adjustment_type) {
+                            $adjustment_amount = $temp_adjustment_amount;
+                            $adjustment_type = $temp_adjustment_type;
+                        } elseif ($order->temp_adjustment != 0) {
+                            $adjustment_amount = abs($order->temp_adjustment);
+                            $adjustment_type = $order->temp_adjustment > 0 ? 'in' : 'out';
+                        }
+                    }
+                }
+
+                $lunasAmount = $sisa_pembayaran_int;
+                if ($adjustment_amount > 0 && $adjustment_type === 'in') {
+                    $lunasAmount = $sisa_pembayaran_int - $adjustment_amount;
+                }
+
+                if ($lunasAmount > 0) {
                     $payment = Payment::create([
                         'order_id' => $order->id,
                         'payment_type' => Payment::TYPE_LUNAS,
-                        'value' => $sisa_pembayaran_int,
+                        'value' => $lunasAmount,
                         'payment_method_id' => $payment_method_id,
                         'payment_merchant_id' => $payment_merchant_id,
                     ]);
                     $data->put('payment_id', $payment->id);
                 }
-
-                $adjustment_amount = $request->adjustment_amount ? (int) str_replace('.', '', $request->adjustment_amount) : 0;
-                $adjustment_type = $request->adjustment_type;
 
                 if ($adjustment_amount > 0 && $adjustment_type) {
                     $adjustmentPaymentType = $adjustment_type === 'in'
@@ -1033,6 +1059,8 @@ class OrderController extends Controller
                         'payment_method_id' => $payment_method_id,
                         'payment_merchant_id' => $payment_merchant_id,
                     ]);
+
+                    $data->put('temp_adjustment', 0);
                 }
             } else {
                 $data->forget(['status', 'sisa_pembayaran', 'picked_by', 'picked_at']);
@@ -1534,6 +1562,10 @@ class OrderController extends Controller
                 'value' => $adjustmentAmount,
                 'payment_method_id' => (int) $validated['payment_method_id'],
                 'payment_merchant_id' => $paymentMerchantId,
+            ]);
+
+            $order->update([
+                'temp_adjustment' => 0,
             ]);
 
             DB::commit();

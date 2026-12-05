@@ -91,12 +91,11 @@
                         <tr>
                             <th>No</th>
                             <th>ID</th>
-                            <th>Tanggal Pengambilan</th>
-                            <th>Nama Pelanggan</th>
-                            <th>Nomor Bon</th>
+                            <th>Tgl Pengambilan</th>
+                            <th>Tgl Dibuat</th>
+                            <th>No Bon</th>
                             <th>Total Reparasi</th>
                             <th>Diskon</th>
-                            <th>Total Akhir</th>
                             <th>Adjustment 1</th>
                             <th>Tgl Adj 1</th>
                             <th>Adjustment 2</th>
@@ -105,7 +104,8 @@
                             <th>DP Split</th>
                             <th>Tgl DP</th>
                             <th>Pelunasan</th>
-                            <th>Tgl Pelunasan</th>
+                            <th>Pelunasan + Adj</th>
+                            <th>Grand Total</th>
                             <th>Status</th>
                             <th>Action</th>
                         </tr>
@@ -179,7 +179,7 @@
                         { data: null, defaultContent: '' },
                         { data: 'id', name: 'id', visible: false },
                         { data: 'tanggal_pengambilan', name: 'picked_at' },
-                        { data: 'nama_pelanggan', name: 'name' },
+                        { data: 'tanggal_dibuat', name: 'created_at' },
                         { data: 'nomor_bon', name: 'number_ticket' },
                         {
                             data: 'total_reparasi',
@@ -191,15 +191,6 @@
                         {
                             data: 'diskon',
                             name: 'discount',
-                            render: function (data) {
-                                return formatRupiah(data);
-                            }
-                        },
-                        {
-                            data: 'total_akhir',
-                            name: 'total_akhir',
-                            orderable: false,
-                            searchable: false,
                             render: function (data) {
                                 return formatRupiah(data);
                             }
@@ -262,7 +253,24 @@
                                 return formatRupiah(data);
                             }
                         },
-                        { data: 'tanggal_pelunasan', name: 'tanggal_pelunasan', orderable: false, searchable: false },
+                        {
+                            data: 'pelunasan_adj',
+                            name: 'pelunasan_adj',
+                            orderable: false,
+                            searchable: false,
+                            render: function (data) {
+                                return formatRupiah(data);
+                            }
+                        },
+                        {
+                            data: 'grand_total',
+                            name: 'grand_total',
+                            orderable: false,
+                            searchable: false,
+                            render: function (data) {
+                                return formatRupiah(data);
+                            }
+                        },
                         {
                             data: 'status',
                             name: 'status',

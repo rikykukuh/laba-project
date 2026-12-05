@@ -178,7 +178,7 @@ class WhatsAppV2Controller extends Controller
 
     private function ensureAdministrator(): void
     {
-        abort_unless(auth()->user()->hasAnyRoles('Administrators'), 403);
+        abort_unless(auth()->check(), 403);
     }
 
     private function ensureUuid(string $device): void

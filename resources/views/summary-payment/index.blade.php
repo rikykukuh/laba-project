@@ -207,6 +207,8 @@
 <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
 <!-- Buttons Extension -->
 <script src="https://cdn.datatables.net/buttons/2.4.1/js/dataTables.buttons.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.print.min.js"></script>
     <script>
         let pieChartInstance;
@@ -326,10 +328,9 @@
                                 format: {
                                     body: function (data, row, column) {
                                         // Hilangkan prefix Rp dan pemisah ribuan pada kolom nominal di hasil print.
-                                        if (column === 5) {
-                                            return $('<div>').html(data).text()
-                                                .replace(/^Rp\.?\s*/i, '')
-                                                .replace(/\./g, '');
+                                        if (column === 6) {
+                                            var text = $('<div>').html(data).text();
+                                            return text.replace(/[^\d,-]/g, '').replace(',', '.');
                                         }
 
                                         return data;
@@ -388,13 +389,65 @@
                             },
                             action: function (e, dt, button, config) {
                                 const previousPaging = dt.settings()[0]._iDisplayLength; // Simpan pengaturan paging sebelumnya
+                                const self = this;
 
                                 // Nonaktifkan paging dan tunggu hingga data selesai dimuat
                                 dt.page.len(-1).draw(false).one('draw', function () {
                                     // Lakukan print setelah data selesai dimuat
-                                    $.fn.dataTable.ext.buttons.print.action.call(this, e, dt, button, config);
+                                    $.fn.dataTable.ext.buttons.print.action.call(self, e, dt, button, config);
 
                                     // Kembalikan pengaturan paging ke sebelumnya
+                                    dt.page.len(previousPaging).draw(false);
+                                });
+                            },
+                        },
+                        {
+                            extend: 'excel',
+                            text: 'Download Excel',
+                            exportOptions: {
+                                format: {
+                                    body: function (data, row, column) {
+                                        // Hilangkan HTML tag, prefix Rp dan pemisah ribuan pada kolom nominal.
+                                        if (column === 6) {
+                                            var text = $('<div>').html(data).text();
+                                            return text.replace(/[^\d,-]/g, '').replace(',', '.');
+                                        }
+                                        // Untuk kolom lain, bersihkan HTML tag
+                                        return $('<div>').html(data).text();
+                                    }
+                                }
+                            },
+                            title: function () {
+                                let startDate = $('#start_date').val();
+                                let endDate = $('#end_date').val();
+
+                                if (!startDate || !endDate) {
+                                    const today = new Date();
+                                    const defaultStartDate = `${today.getFullYear()}-${(today.getMonth() + 1)
+                                        .toString()
+                                        .padStart(2, '0')}-${today
+                                        .getDate()
+                                        .toString()
+                                        .padStart(2, '0')} 00:00:00`;
+                                    const defaultEndDate = `${today.getFullYear()}-${(today.getMonth() + 1)
+                                        .toString()
+                                        .padStart(2, '0')}-${today
+                                        .getDate()
+                                        .toString()
+                                        .padStart(2, '0')} 23:59:59`;
+
+                                    startDate = startDate || defaultStartDate;
+                                    endDate = endDate || defaultEndDate;
+                                }
+
+                                return `Laporan Uang Masuk ${startDate} - ${endDate}`;
+                            },
+                            action: function (e, dt, button, config) {
+                                const previousPaging = dt.settings()[0]._iDisplayLength;
+                                const self = this;
+
+                                dt.page.len(-1).draw(false).one('draw', function () {
+                                    $.fn.dataTable.ext.buttons.excelHtml5.action.call(self, e, dt, button, config);
                                     dt.page.len(previousPaging).draw(false);
                                 });
                             },

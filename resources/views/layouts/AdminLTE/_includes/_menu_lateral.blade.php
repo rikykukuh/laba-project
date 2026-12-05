@@ -141,7 +141,6 @@
 
 			@endif
 
-			@if (Auth::user()->hasAnyRoles('Administrators'))
 			<li class="treeview {{ in_array(Request::segment(1), ['whatsapp', 'whatsapp-v2'], true) ? 'active menu-open' : null }}">
 				<a href="#" title="WhatsApp">
 					<i class="fa fa-whatsapp"></i> <span>WhatsApp</span>
@@ -159,7 +158,6 @@
 					</li>
 				</ul>
 			</li>
-			@endif
 
 			<li class="treeview
 				{{ Request::segment(1) === 'config' ? 'active menu-open' : null }}

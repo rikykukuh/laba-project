@@ -398,7 +398,7 @@ class WhatsAppController extends Controller
 
     private function ensureAdministrator()
     {
-        abort_unless(auth()->user()->hasAnyRoles('Administrators'), 403);
+        abort_unless(auth()->check(), 403);
     }
 
     private function ensureFonnteSettingsAdministrator(): void
