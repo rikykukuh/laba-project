@@ -3,6 +3,7 @@
 namespace App\DataTables;
 
 use App\Models\Order;
+use App\Models\Payment;
 use Exception;
 use Illuminate\Support\Carbon;
 use Yajra\DataTables\DataTableAbstract;
@@ -13,7 +14,7 @@ use Auth;
 
 class OrdersDataTable extends DataTable
 {
-    public $model, $total_bruto, $total_discount, $total_netto, $total_vat, $total_total, $total_dp;
+    public $model, $total_bruto, $total_discount, $total_netto, $total_vat, $total_total, $total_dp, $total_adjustment, $total_grand_total;
 
     public function __construct()
     {
@@ -51,17 +52,22 @@ class OrdersDataTable extends DataTable
             $totalsQuery->whereBetween('created_at', [$date_start, $date_end]);
         }
 
-        $totals = $totalsQuery
-        ->whereNull('deleted_at')
-        ->whereNotIn('status', ['CANCEL', 'GAGAL'])
-        ->selectRaw('
-            SUM(bruto) as total_bruto,
-            SUM(discount) as total_discount,
-            SUM(netto) as total_netto,
-            SUM(vat) as total_vat,
-            SUM(total) as total_total,
-            SUM(uang_muka) as total_dp
-        ')->first();
+        // Clone query for totals and for order IDs
+        $totalsQueryForIds = (clone $totalsQuery)
+            ->whereNull('deleted_at')
+            ->whereNotIn('status', ['CANCEL', 'GAGAL']);
+
+        $totals = (clone $totalsQuery)
+            ->whereNull('deleted_at')
+            ->whereNotIn('status', ['CANCEL', 'GAGAL'])
+            ->selectRaw('
+                SUM(bruto) as total_bruto,
+                SUM(discount) as total_discount,
+                SUM(netto) as total_netto,
+                SUM(vat) as total_vat,
+                SUM(total) as total_total,
+                SUM(uang_muka) as total_dp
+            ')->first();
 
         $this->total_bruto = $totals->total_bruto ?? 0;
         $this->total_discount = $totals->total_discount ?? 0;
@@ -69,6 +75,28 @@ class OrdersDataTable extends DataTable
         $this->total_vat = $totals->total_vat ?? 0;
         $this->total_total = $totals->total_total ?? 0;
         $this->total_dp = $totals->total_dp ?? 0;
+
+        $orderIds = $totalsQueryForIds->pluck('id');
+        $adjIn = Payment::whereIn('order_id', $orderIds)
+            ->where('payment_type', Payment::TYPE_ADJUSTMENT_IN)
+            ->sum('value');
+        $adjOut = Payment::whereIn('order_id', $orderIds)
+            ->where('payment_type', Payment::TYPE_ADJUSTMENT_OUT)
+            ->sum('value');
+        $this->total_adjustment = $adjIn - $adjOut;
+        $this->total_grand_total = ($this->total_bruto - $this->total_discount) + $this->total_adjustment;
+    }
+
+    private function calculateAdjustment($row): int
+    {
+        if (in_array($row->status, ['CANCEL','GAGAL'])) return 0;
+        $adjIn = Payment::where('order_id', $row->id)
+            ->where('payment_type', Payment::TYPE_ADJUSTMENT_IN)
+            ->sum('value');
+        $adjOut = Payment::where('order_id', $row->id)
+            ->where('payment_type', Payment::TYPE_ADJUSTMENT_OUT)
+            ->sum('value');
+        return $adjIn - $adjOut;
     }
 
     /**
@@ -219,6 +247,25 @@ class OrdersDataTable extends DataTable
             ->addColumn('uang_muka_formatted', fn($row) =>
                 'Rp. ' . number_format(in_array($row->status, ['CANCEL','GAGAL']) ? 0 : $row->uang_muka, 0, ',', '.')
             )
+            ->addColumn('adjustment', function ($row) {
+                return $this->calculateAdjustment($row);
+            })
+            ->addColumn('adjustment_formatted', function ($row) {
+                $adj = $this->calculateAdjustment($row);
+                $sign = $adj > 0 ? '+' : '';
+                return $adj == 0 ? 'Rp. 0' : $sign . 'Rp. ' . number_format($adj, 0, ',', '.');
+            })
+            ->addColumn('grand_total', function ($row) {
+                if (in_array($row->status, ['CANCEL','GAGAL'])) return 0;
+                $bruto = $row->bruto - $row->discount;
+                return $bruto + $this->calculateAdjustment($row);
+            })
+            ->addColumn('grand_total_formatted', function ($row) {
+                if (in_array($row->status, ['CANCEL','GAGAL'])) return 'Rp. 0';
+                $bruto = $row->bruto - $row->discount;
+                $grandTotal = $bruto + $this->calculateAdjustment($row);
+                return 'Rp. ' . number_format($grandTotal, 0, ',', '.');
+            })
             ->addColumn('action', function ($order) {
                 $btn = '<div class="btn-group btn-sm">
                             <button type="button" class="btn btn-sm bg-navy dropdown-toggle" data-toggle="dropdown">
@@ -299,6 +346,8 @@ class OrdersDataTable extends DataTable
                         let totalVat = intVal(' . $this->total_vat . ');
                         let totalTotal = intVal(' . $this->total_total . ');
                         let totalDp = intVal(' . $this->total_dp . ');
+                        let totalAdjustment = intVal(' . $this->total_adjustment . ');
+                        let totalGrandTotal = intVal(' . $this->total_grand_total . ');
 
                         $("#total_total").html("Rp. " + totalBruto.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
                         $("#total_discount").html("Rp. " + totalDiscount.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -306,6 +355,8 @@ class OrdersDataTable extends DataTable
                         $("#total_vat").html("Rp. " + totalVat.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
                         // $("#total_total").html("Rp. " + totalTotal.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
                         $("#total_dp").html("Rp. " + totalDp.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                        $("#total_adjustment").html("Rp. " + totalAdjustment.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                        $("#total_grand_total").html("Rp. " + totalGrandTotal.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
                     }, 1000);
                 }',
             ]);
@@ -339,13 +390,17 @@ class OrdersDataTable extends DataTable
             Column::computed('bruto_formatted')->title('Total')->addClass('text-center')->exportable(false),
             Column::computed('discount_formatted')->title('Discount')->addClass('text-center')->exportable(false),
             Column::computed('netto_formatted')->title('(Total - Discount)')->addClass('text-center')->exportable(false),
+            Column::computed('adjustment_formatted')->title('Adjustment')->addClass('text-center')->exportable(false),
             Column::computed('uang_muka_formatted')->title('DP')->addClass('text-center')->exportable(false),
+            Column::computed('grand_total_formatted')->title('Grand Total')->addClass('text-center')->exportable(false),
 
             // Kolom asli untuk export
             Column::make('bruto')->title('Total')->addClass('text-center')->exportFormat('0.00')->visible(false),
             Column::make('discount')->title('Discount')->addClass('text-center')->exportFormat('0.00')->visible(false),
             Column::make('netto')->title('(Total - Discount)')->addClass('text-center')->exportFormat('0.00')->visible(false),
+            Column::make('adjustment')->title('Adjustment')->addClass('text-center')->exportFormat('0.00')->visible(false),
             Column::make('uang_muka')->title('DP')->addClass('text-center')->exportFormat('0.00')->visible(false),
+            Column::make('grand_total')->title('Grand Total')->addClass('text-center')->exportFormat('0.00')->visible(false),
 
             Column::make('status')->addClass('text-center'),
             Column::computed('action')->addClass('text-center')

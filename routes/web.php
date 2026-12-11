@@ -23,6 +23,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/config/store/permission', 'App\Http\Controllers\ConfigController@storePermission')->name('config.store.permission');
     Route::put('/config/update/permission/{id}', 'App\Http\Controllers\ConfigController@updatePermission')->name('config.update.permission');
     Route::get('/order-logs', [LogController::class, 'showOrderLogs'])->name('order.logs');
+    Route::get('/login-logs', [LogController::class, 'showLoginLogs'])->name('login.logs');
      Route::get('/orders/selesai-besok', 'App\Http\Controllers\Order\OrderController@selesaiBesok')->name('orders.selesai-besok');
 	Route::get('/order/merchant-by-payment', '\App\Http\Controllers\Order\OrderController@getPaymentMerchants')->name('order.merchant_by_payment');
 	Route::get('/order-products/merchant-by-payment', '\App\Http\Controllers\OrderProduct\OrderProductController@getPaymentMerchants')->name('order-products.merchant_by_payment');

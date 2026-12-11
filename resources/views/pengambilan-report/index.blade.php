@@ -100,12 +100,12 @@
                             <th>Tgl Adj 1</th>
                             <th>Adjustment 2</th>
                             <th>Tgl Adj 2</th>
+                            <th>Grand Total</th>
                             <th>DP</th>
                             <th>DP Split</th>
                             <th>Tgl DP</th>
                             <th>Pelunasan</th>
                             <th>Pelunasan + Adj</th>
-                            <th>Grand Total</th>
                             <th>Status</th>
                             <th>Action</th>
                         </tr>
@@ -226,6 +226,15 @@
                         },
                         { data: 'tanggal_adjustment_2', name: 'tanggal_adjustment_2', orderable: false, searchable: false },
                         {
+                            data: 'grand_total',
+                            name: 'grand_total',
+                            orderable: false,
+                            searchable: false,
+                            render: function (data) {
+                                return formatRupiah(data);
+                            }
+                        },
+                        {
                             data: 'dp',
                             name: 'dp',
                             orderable: false,
@@ -256,15 +265,6 @@
                         {
                             data: 'pelunasan_adj',
                             name: 'pelunasan_adj',
-                            orderable: false,
-                            searchable: false,
-                            render: function (data) {
-                                return formatRupiah(data);
-                            }
-                        },
-                        {
-                            data: 'grand_total',
-                            name: 'grand_total',
                             orderable: false,
                             searchable: false,
                             render: function (data) {

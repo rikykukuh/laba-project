@@ -515,8 +515,9 @@ class OrderProductController extends Controller
     public function destroy($id)
     {
         $order = Order::with('orderItems.orderItemPhotos')->findOrFail($id);
-        $order->delete();
-        return redirect()->route('order-products.index')->with('success', 'Pesanan penjualan ' . $order->customer->name . ' berhasil dihapus!');
+        $order->status = 'CANCEL';
+        $order->save();
+        return redirect()->route('order-products.index')->with('success', 'Pesanan penjualan ' . $order->customer->name . ' berhasil dibatalkan!');
     }
 
 

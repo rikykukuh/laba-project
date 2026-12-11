@@ -1008,17 +1008,68 @@
     @if (strpos($userAgent, 'Android') !== false || strpos($userAgent, 'iPad') !== false)
         <div class="row">
             <div class="col-md-12 total-items">
-                <!-- Pickup Button and Modal -->
-                <button type="button" class="btn bg-purple" id="btn-pickup" data-toggle="modal"
-                    data-target="#modal-pickup-item">
-                    <i class="fa fa-fw fa-save"></i>
-                    <span>Ambil</span>
-                </button>
-                <button type="button" class="btn bg-green" id="btn-lunas"
-                    {{ $order->status == 'LUNAS' ? 'disabled' : '' }} data-toggle="modal"
-                    data-target="#modal-lunas-item" style="margin-left: 5px;">
-                    <i class="glyphicon glyphicon-ok"></i> Lunas
-                </button>
+                <!-- Action Buttons Row 1 -->
+                <div style="margin-bottom: 8px;">
+                    <button type="button" class="btn bg-purple btn-flat" id="btn-pickup" data-toggle="modal"
+                        data-target="#modal-pickup-item" style="margin-right: 4px; margin-bottom: 4px;">
+                        <i class="fa fa-fw fa-save"></i>
+                        <span>Ambil</span>
+                    </button>
+                    <button type="button" class="btn bg-green btn-flat" id="btn-lunas"
+                        {{ $order->status == 'LUNAS' ? 'disabled' : '' }} data-toggle="modal"
+                        data-target="#modal-lunas-item" style="margin-right: 4px; margin-bottom: 4px;">
+                        <i class="glyphicon glyphicon-ok"></i> Lunas
+                    </button>
+                    @canany(['root-dev','edit-reparasi'])
+                    <button type="button" class="btn bg-olive btn-flat" id="btn-simpan"
+                        onclick="pickUpItemForm(event)" style="margin-right: 4px; margin-bottom: 4px;">
+                        <i class="glyphicon glyphicon-file"></i>
+                        <span>Simpan</span>
+                    </button>
+                    @endcanany
+                    <button type="button" class="btn bg-yellow btn-flat" id="btn-adjustment" data-toggle="modal"
+                        data-target="#modal-adjustment" style="margin-right: 4px; margin-bottom: 4px;"
+                        {{ $adjustmentCount >= 2 ? 'disabled' : '' }}>
+                        <i class="glyphicon glyphicon-pencil"></i> Adjustment
+                    </button>
+                    <button type="button" class="btn bg-orange btn-flat" id="btn-cancel" onclick="setStatus('cancel')"
+                        style="margin-right: 4px; margin-bottom: 4px;">
+                        <i class="glyphicon glyphicon-remove"></i> Cancel
+                    </button>
+                    <button type="button" class="btn bg-maroon btn-flat" id="btn-failed" onclick="setStatus('gagal')"
+                        style="margin-right: 4px; margin-bottom: 4px;">
+                        <i class="glyphicon glyphicon-ban-circle"></i> Gagal
+                    </button>
+                    <button type="button" class="btn btn-primary btn-flat" id="btn-ready"
+                        {{ $order->status == 'READY' ? 'disabled' : '' }} onclick="setStatus('ready')" style="margin-right: 4px; margin-bottom: 4px;">
+                        <i class="glyphicon glyphicon-save-file"></i> Ready
+                    </button>
+                </div>
+
+                <!-- Action Buttons Row 2 -->
+                <div style="margin-bottom: 8px;">
+                    <div class="btn-group dropup" role="group" style="margin-right: 4px; margin-bottom: 4px;">
+                        <button type="button" class="btn bg-navy btn-flat dropdown-toggle" data-toggle="dropdown"
+                            aria-haspopup="true" aria-expanded="false">
+                            <i class="fa fa-fw fa-print"></i> Print <span class="caret"></span>
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a href="{{ route('orders.print', $order->id) }}?type=customer" target="_blank">Customer</a></li>
+                            <li><a href="{{ route('orders.print', $order->id) }}?type=cashier" target="_blank">Cashier</a></li>
+                            <li><a href="{{ route('orders.print', $order->id) }}?type=reparation" target="_blank">Reparation</a></li>
+                            <li role="separator" class="divider"></li>
+                            <li><a href="{{ route('orders.print-all', $order->id) }}" target="_blank"><i class="fa fa-fw fa-print"></i> Print Semua (3 Halaman)</a></li>
+                        </ul>
+                    </div>
+                    <button type="button" class="btn btn-success btn-flat"
+                        data-toggle="modal" data-target="#modal-send-whatsapp-bon" style="margin-right: 4px; margin-bottom: 4px;">
+                        <i class="fa fa-whatsapp"></i> Kirim WhatsApp
+                    </button>
+                    <a href="{{ route('orders.print-tasks', $order->id) }}" target="_blank"
+                        class="btn bg-purple btn-flat" style="margin-right: 4px; margin-bottom: 4px;">
+                        <i class="fa fa-tags"></i> Print Tugas Semua
+                    </a>
+                </div>
 
                 <!-- Modal -->
                 @php
@@ -1137,38 +1188,61 @@
                     </div>
                 </div>
 
-                <!-- Save Button -->
+                <!-- Back Button -->
+                <div style="margin-top: 8px;">
+                    <a href="{{ route('orders.index') }}" class="btn btn-default btn-flat">
+                        <i class="fa fa-fw fa-arrow-left"></i> Back to Page Order
+                    </a>
+                </div>
+            </div>
+        </div>
+    @else
+        <div class="row">
+            <div class="col-md-12 total-items" style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <button type="button" class="btn bg-purple" id="btn-pickup" data-toggle="modal"
+                    data-target="#modal-pickup-item">
+                    <i class="fa fa-fw fa-save"></i>
+                    <span>Ambil</span>
+                </button>
+                <button type="button" class="btn bg-green" id="btn-lunas"
+                    {{ $order->status == 'LUNAS' ? 'disabled' : '' }}
+                    data-toggle="modal" data-target="#modal-lunas-item">
+                    <i class="glyphicon glyphicon-ok"></i>
+                    <span>Lunas</span>
+                </button>
                 @canany(['root-dev','edit-reparasi'])
-                <button type="button" class="btn bg-olive" id="btn-simpan" style="margin-right: 15px;"
+                <button type="button" class="btn bg-olive" id="btn-simpan"
                     onclick="pickUpItemForm(event)">
                     <i class="glyphicon glyphicon-file"></i>
                     <span>Simpan</span>
                 </button>
                 @endcanany
+                <div class="vl"
+                    style="border-left: 1px solid black; height: 28px; margin: 0 5px;"></div>
 
-                <!-- Status Buttons with Spacing -->
-                <div class="btn-group" style="margin-right: 15px;margin-top: 10px;margin-bottom: 10px;">
-                    <button type="button" class="btn bg-yellow" id="btn-adjustment" data-toggle="modal"
-                        data-target="#modal-adjustment" style="margin-right: 5px;"
-                        {{ $adjustmentCount >= 2 ? 'disabled' : '' }}>
-                        <i class="glyphicon glyphicon-pencil"></i> Adjustment
-                    </button>
-                    <button type="button" class="btn bg-orange" id="btn-cancel" onclick="setStatus('cancel')"
-                        style="margin-right: 5px;">
-                        <i class="glyphicon glyphicon-remove"></i> Cancel
-                    </button>
-                    <button type="button" class="btn bg-maroon" id="btn-failed" onclick="setStatus('gagal')"
-                        style="margin-right: 5px;">
-                        <i class="glyphicon glyphicon-ban-circle"></i> Gagal
-                    </button>
-                    <button type="button" class="btn btn-primary" id="btn-ready"
-                        {{ $order->status == 'READY' ? 'disabled' : '' }} onclick="setStatus('ready')">
-                        <i class="glyphicon glyphicon-save-file"></i> Ready
-                    </button>
-                </div>
-
-                <!-- Print Button Group with Spacing -->
-                <div class="btn-group dropup" role="group">
+                <button type="button" class="btn bg-yellow" id="btn-adjustment-desktop"
+                    data-toggle="modal" data-target="#modal-adjustment"
+                    {{ $adjustmentCount >= 2 ? 'disabled' : '' }}>
+                    <i class="glyphicon glyphicon-pencil"></i>
+                    <span>Adjustment</span>
+                </button>
+                <button type="button" class="btn bg-orange" id="btn-cancel"
+                    onclick="setStatus('cancel')">
+                    <i class="glyphicon glyphicon-remove"></i>
+                    <span>Cancel</span>
+                </button>
+                <button type="button" class="btn bg-maroon" id="btn-failed"
+                    onclick="setStatus('gagal')">
+                    <i class="glyphicon glyphicon-ban-circle"></i>
+                    <span>Gagal</span>
+                </button>
+                <button type="button" class="btn btn-primary" id="btn-ready"
+                    {{ $order->status == 'READY' ? 'disabled' : '' }}
+                    onclick="setStatus('ready')">
+                    <i class="glyphicon glyphicon-save-file"></i>
+                    <span>Ready</span>
+                </button>
+                <div class="btn-group dropup">
                     <button type="button" class="btn bg-navy dropdown-toggle" data-toggle="dropdown"
                         aria-haspopup="true" aria-expanded="false">
                         <i class="fa fa-fw fa-print"></i> Print <span class="caret"></span>
@@ -1181,54 +1255,38 @@
                         <li><a href="{{ route('orders.print-all', $order->id) }}" target="_blank"><i class="fa fa-fw fa-print"></i> Print Semua (3 Halaman)</a></li>
                     </ul>
                 </div>
-                <button type="button" class="btn btn-success" style="margin-left: 5px;"
+                <button type="button" class="btn btn-success"
                     data-toggle="modal" data-target="#modal-send-whatsapp-bon">
-                    <i class="fa fa-whatsapp"></i> Kirim WhatsApp
+                    <i class="fa fa-whatsapp"></i>
+                    <span>Kirim WhatsApp</span>
                 </button>
                 <a href="{{ route('orders.print-tasks', $order->id) }}" target="_blank"
-                    class="btn bg-purple" style="margin-left: 5px;">
+                    class="btn bg-purple">
                     <i class="fa fa-tags"></i> Print Tugas Semua
                 </a>
-
-                <!-- Back Button -->
-                <div class="text-right" style="margin-top: 15px;">
-                    <a href="{{ route('orders.index') }}" class="btn btn-default">
-                        <i class="fa fa-fw fa-arrow-left"></i> Back to Page Order
-                    </a>
-                </div>
+                <a href="{{ route('orders.index') }}" class="btn btn-default" style="margin-left: auto;">
+                    <i class="fa fa-fw fa-arrow-left"></i> Back to Page Order
+                </a>
             </div>
         </div>
-    @else
-        <div class="row">
-            <div class="col-md-12 total-items">
-                <button type="button" class="btn bg-purple pull-left" id="btn-pickup" data-toggle="modal"
-                    data-target="#modal-pickup-item" style="margin-right: 15px;">
-                    <i class="fa fa-fw fa-save"></i>
-                    <span>Ambil</span>
-                </button>
-                <button type="button" class="btn bg-green pull-left" id="btn-lunas"
-                    style="margin-right: 15px;" {{ $order->status == 'LUNAS' ? 'disabled' : '' }}
-                    data-toggle="modal" data-target="#modal-lunas-item">
-                    <i class="glyphicon glyphicon-ok"></i>
-                    <span>Lunas</span>
-                </button>
-                <!-- Modal -->
-                @php
-                    $originalInvoice = $order->bruto - $order->discount;
-                    $adjInTotal = $adjustmentPayments->where('payment_type', 3)->sum('value');
-                    $adjOutTotal = $adjustmentPayments->where('payment_type', 4)->sum('value');
-                    $adjNetTotal = $adjInTotal - $adjOutTotal;
-                    if ($adjustmentCount == 0 && $order->temp_adjustment != 0) {
-                        $adjNetTotal = $order->temp_adjustment;
-                    }
-                    $finalInvoice = $originalInvoice + $adjNetTotal;
-                    $dpTotal = $payments->whereIn('payment_type', [0, 2])->sum('value');
-                    $lunasTotal = $payments->where('payment_type', 1)->sum('value');
-                    $totalPaid = $dpTotal + $lunasTotal;
-                    $kekurangan = $finalInvoice - $totalPaid;
-                @endphp
-                <div id="modal-pickup-item" class="modal fade" role="dialog" data-keyboard="false"
-                    data-backdrop="static">
+
+        <!-- Modal Pickup Item -->
+        @php
+            $originalInvoice = $order->bruto - $order->discount;
+            $adjInTotal = $adjustmentPayments->where('payment_type', 3)->sum('value');
+            $adjOutTotal = $adjustmentPayments->where('payment_type', 4)->sum('value');
+            $adjNetTotal = $adjInTotal - $adjOutTotal;
+            if ($adjustmentCount == 0 && $order->temp_adjustment != 0) {
+                $adjNetTotal = $order->temp_adjustment;
+            }
+            $finalInvoice = $originalInvoice + $adjNetTotal;
+            $dpTotal = $payments->whereIn('payment_type', [0, 2])->sum('value');
+            $lunasTotal = $payments->where('payment_type', 1)->sum('value');
+            $totalPaid = $dpTotal + $lunasTotal;
+            $kekurangan = $finalInvoice - $totalPaid;
+        @endphp
+        <div id="modal-pickup-item" class="modal fade" role="dialog" data-keyboard="false"
+            data-backdrop="static">
                     <div class="modal-dialog modal-md">
                         <!-- Modal content-->
                         <form id="pickup-item-form" action="{{ route('orders.update', $order->id) }}" method="post"
@@ -1329,73 +1387,9 @@
                         </form>
                     </div>
                 </div>
-                {{-- <button type="submit" class="btn bg-purple pull-left" style="margin-right: 15px;"> --}}
-                {{--     <i class="fa fa-fw fa-save"></i> --}}
-                {{--     <span>Simpan</span> --}}
-                {{-- </button> --}}
-                @canany(['root-dev','edit-reparasi'])
-                <button type="button" class="btn bg-olive pull-left" id="btn-simpan" style="margin-right: 15px;"
-                    onclick="pickUpItemForm(event)">
-                    <i class="glyphicon glyphicon-file"></i>
-                    <span>Simpan</span>
-                </button>
-                @endcanany
-                <div class="vl"
-                    style="display:inline-block; border-left: 1px solid black; height: 30px; margin: auto 15px;"></div>
-                &nbsp;
-
-                <button type="button" class="btn bg-yellow" id="btn-adjustment-desktop"
-                    style="margin-left: 15px;margin-top: -20px;" data-toggle="modal" data-target="#modal-adjustment"
-                    {{ $adjustmentCount >= 2 ? 'disabled' : '' }}>
-                    <i class="glyphicon glyphicon-pencil"></i>
-                    <span>Adjustment</span>
-                </button>
-                <button type="button" class="btn bg-orange" id="btn-cancel"
-                    style="margin-left: 15px;margin-top: -20px;" onclick="setStatus('cancel')">
-                    <i class="glyphicon glyphicon-remove"></i>
-                    <span>Cancel</span>
-                </button>
-                <button type="button" class="btn bg-maroon" id="btn-failed"
-                    style="margin-left: 15px;margin-top: -20px;" onclick="setStatus('gagal')">
-                    <i class="glyphicon glyphicon-ban-circle"></i>
-                    <span>Gagal</span>
-                </button>
-                <button type="button" class="btn btn-primary" id="btn-ready"
-                    style="margin-left: 15px;margin-top: -20px;" {{ $order->status == 'READY' ? 'disabled' : '' }}
-                    onclick="setStatus('ready')">
-                    <i class="glyphicon glyphicon-save-file"></i>
-                    <span>Ready</span>
-                </button>
-                <div class="btn-group dropup" style="margin-left:15px;margin-right:15px;margin-top:-20px;">
-                    <button type="button" class="btn bg-navy dropdown-toggle" data-toggle="dropdown"
-                        aria-haspopup="true" aria-expanded="false">
-                        <i class="fa fa-fw fa-print"></i> Print <span class="caret"></span>
-                    </button>
-                    <ul class="dropdown-menu">
-                        <li><a href="{{ route('orders.print', $order->id) }}?type=customer" target="_blank">Customer</a></li>
-                        <li><a href="{{ route('orders.print', $order->id) }}?type=cashier" target="_blank">Cashier</a></li>
-                        <li><a href="{{ route('orders.print', $order->id) }}?type=reparation" target="_blank">Reparation</a></li>
-                        <li role="separator" class="divider"></li>
-                        <li><a href="{{ route('orders.print-all', $order->id) }}" target="_blank"><i class="fa fa-fw fa-print"></i> Print Semua (3 Halaman)</a></li>
-                    </ul>
-                </div>
-                <button type="button" class="btn btn-success" style="margin-right: 15px;margin-top: -20px;"
-                    data-toggle="modal" data-target="#modal-send-whatsapp-bon">
-                    <i class="fa fa-whatsapp"></i>
-                    <span>Kirim WhatsApp</span>
-                </button>
-                <a href="{{ route('orders.print-tasks', $order->id) }}" target="_blank"
-                    class="btn bg-purple" style="margin-right:15px;margin-top:-20px;">
-                    <i class="fa fa-tags"></i> Print Tugas Semua
-                </a>
-                <a href="{{ route('orders.index') }}" class="btn btn-default pull-right"><i
-                        class="fa fa-fw fa-arrow-left"></i> Back to Page Order</a>
-            </div>
-        </div>
     @endif
 
-    <div id="modal-send-whatsapp-bon" class="modal fade" role="dialog" data-keyboard="false">
-        <div class="modal-dialog">
+    <div id="modal-send-whatsapp-bon" class="modal fade" role="dialog" data-keyboard="false">        <div class="modal-dialog">
             <div class="modal-content">
                 <form method="POST" action="{{ route('orders.send-whatsapp', $order->id) }}">
                     @csrf
@@ -1541,6 +1535,16 @@
     </div>
 
     <div id="modal-adjustment" class="modal fade" role="dialog" data-keyboard="false" data-backdrop="static">
+        @php
+            $modalAdjCount = 0;
+            foreach ($payments as $p) {
+                if ($p->payment_type == 3 || $p->payment_type == 4) {
+                    $modalAdjCount++;
+                }
+            }
+            $hasTempAdj = !is_null($order->temp_adjustment) && floatval($order->temp_adjustment) != 0;
+            $prefillAdj = $modalAdjCount == 0 && $hasTempAdj;
+        @endphp
         <div class="modal-dialog modal-md">
             <form id="adjustment-form" action="{{ route('orders.adjustment.store', $order->id) }}" method="post"
                 onsubmit="adjustmentFormSubmit(event)" autocomplete="off">
@@ -1558,8 +1562,12 @@
                                             class="text-danger">*</small></label>
                                     <select class="form-control" id="adj_adjustment_type" name="adjustment_type" required>
                                         <option value="">- Pilih -</option>
-                                        <option value="in">Biaya Tambah (+)</option>
-                                        <option value="out">Pengurangan Harga (-)</option>
+                                        <option value="in"
+                                            {{ $prefillAdj && $order->temp_adjustment > 0 ? 'selected' : '' }}>
+                                            Biaya Tambah (+)</option>
+                                        <option value="out"
+                                            {{ $prefillAdj && $order->temp_adjustment < 0 ? 'selected' : '' }}>
+                                            Pengurangan Harga (-)</option>
                                     </select>
                                 </div>
                             </div>
@@ -1568,7 +1576,8 @@
                                     <label for="adj_adjustment_amount">Nominal Adjustment: <small
                                             class="text-danger">*</small></label>
                                     <input type="text" class="form-control" id="adj_adjustment_amount"
-                                        name="adjustment_amount" placeholder="0" oninput="formatRupiah(this)" required>
+                                        name="adjustment_amount" placeholder="0" oninput="formatRupiah(this)" required
+                                        value="{{ $prefillAdj ? number_format(abs($order->temp_adjustment), null, ',', '.') : '' }}">
                                 </div>
                             </div>
                         </div>
@@ -2484,6 +2493,28 @@
                 }, 1000);
             }
         }
+
+        $(document).ready(function() {
+            function prefillAdjustmentModal() {
+                const tempAdjAmount = $('#temp_adjustment_amount').val() || '';
+                const tempAdjType = $('#temp_adjustment_type').val() || 'in';
+                const tempAdjRaw = parseInt(tempAdjAmount.replace(/\./g, ''), 10) || 0;
+
+                if (tempAdjRaw > 0) {
+                    $('#adj_adjustment_type').val(tempAdjType).trigger('change');
+                    $('#adj_adjustment_amount').val(tempAdjRaw.toLocaleString('id-ID'));
+                }
+            }
+
+            $('#modal-adjustment').on('shown.bs.modal', function() {
+                prefillAdjustmentModal();
+            });
+
+            $('#btn-adjustment, #btn-adjustment-desktop').on('click', function() {
+                setTimeout(prefillAdjustmentModal, 50);
+                setTimeout(prefillAdjustmentModal, 200);
+            });
+        });
 
         function adjustmentFormSubmit(event) {
             event.preventDefault();

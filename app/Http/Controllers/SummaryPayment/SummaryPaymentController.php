@@ -37,13 +37,13 @@ class SummaryPaymentController extends Controller
                         ELSE payments.value
                     END
                 ) as total_value,
-                payment_merchants.name as merchant_name,
+                COALESCE(payment_merchants.name, "-") as merchant_name,
                 payment_methods.name as method_name,
-                CONCAT(payment_methods.name, (IF(payment_methods.name = "Cash", "", " - ")), REPLACE(payment_merchants.name, "-", "")) as merchant_method
+                CONCAT(payment_methods.name, (IF(payment_methods.name = "Cash", "", " - ")), REPLACE(COALESCE(payment_merchants.name, ""), "-", "")) as merchant_method
             ')
             ->join('orders', 'payments.order_id', '=', 'orders.id')
-            ->join('payment_merchants', 'payments.payment_merchant_id', '=', 'payment_merchants.id')
-            ->join('payment_methods', 'payments.payment_method_id', '=', 'payment_methods.id')
+            ->leftJoin('payment_merchants', 'payments.payment_merchant_id', '=', 'payment_merchants.id')
+            ->leftJoin('payment_methods', 'payments.payment_method_id', '=', 'payment_methods.id')
             ->whereBetween('payments.created_at', [$startDate, $endDate])
             ->whereNotIn('orders.status', ['CANCEL', 'GAGAL'])
             ->whereNull('payments.deleted_at')
@@ -69,8 +69,8 @@ class SummaryPaymentController extends Controller
                 payment_methods.name as method_name
             ')
             ->join('orders', 'payments.order_id', '=', 'orders.id')
-            ->join('payment_merchants', 'payments.payment_merchant_id', '=', 'payment_merchants.id')
-            ->join('payment_methods', 'payments.payment_method_id', '=', 'payment_methods.id')
+            ->leftJoin('payment_merchants', 'payments.payment_merchant_id', '=', 'payment_merchants.id')
+            ->leftJoin('payment_methods', 'payments.payment_method_id', '=', 'payment_methods.id')
             ->whereBetween('payments.created_at', [$startDate, $endDate])
             ->whereNotIn('orders.status', ['CANCEL', 'GAGAL'])
             ->whereNull('payments.deleted_at')
@@ -89,8 +89,20 @@ class SummaryPaymentController extends Controller
         $query = Payment::selectRaw("
                 orders.number_ticket as order_number,
                 payments.created_at,
-                payment_methods.name as payment_method_name,
-                payment_merchants.name as payment_merchant_name,
+                COALESCE(payment_methods.name,
+                    CASE
+                        WHEN payments.payment_type = 3 THEN 'Adjustment'
+                        WHEN payments.payment_type = 4 THEN 'Adjustment'
+                        ELSE '-'
+                    END
+                ) as payment_method_name,
+                COALESCE(payment_merchants.name,
+                    CASE
+                        WHEN payments.payment_type = 3 THEN 'In'
+                        WHEN payments.payment_type = 4 THEN 'Out'
+                        ELSE '-'
+                    END
+                ) as payment_merchant_name,
                 payments.value as payment_amount,
                 payments.payment_type,
                 CASE
@@ -108,8 +120,8 @@ class SummaryPaymentController extends Controller
                 orders.status as order_status
             ")
             ->join('orders', 'payments.order_id', '=', 'orders.id')
-            ->join('payment_merchants', 'payments.payment_merchant_id', '=', 'payment_merchants.id')
-            ->join('payment_methods', 'payments.payment_method_id', '=', 'payment_methods.id')
+            ->leftJoin('payment_merchants', 'payments.payment_merchant_id', '=', 'payment_merchants.id')
+            ->leftJoin('payment_methods', 'payments.payment_method_id', '=', 'payment_methods.id')
             ->where('payments.value','!=',0)
             ->whereBetween('payments.created_at', [$startDate, $endDate])
             ->whereNull('payments.deleted_at'); // Tambahkan kondisi jika diperlukan

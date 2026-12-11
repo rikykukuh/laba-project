@@ -281,7 +281,9 @@
                             <th class="text-center" id="total_total"></th>
                             <th class="text-center" id="total_discount"></th>
                             <th class="text-center" id="total_netto"></th>
+                            <th class="text-center" id="total_adjustment"></th>
                             <th class="text-center" id="total_dp"></th>
+                            <th class="text-center" id="total_grand_total"></th>
                             <th></th>
                             <th></th>
                         </tr>`);

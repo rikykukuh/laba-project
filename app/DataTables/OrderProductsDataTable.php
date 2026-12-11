@@ -141,17 +141,13 @@ class OrderProductsDataTable extends DataTable
             // $datatables->addColumn('vat', function($row) {
             //     return 'Rp. '.number_format($row->vat, 2, ",", ".");
             // });
-            $datatables->editColumn('bruto', fn($row) => $row->status == 'CANCEL' ? 0 : $row->bruto);
-            $datatables->editColumn('discount', fn($row) => $row->status == 'CANCEL' ? 0 : $row->discount);
-            $datatables->editColumn('netto', fn($row) => $row->status == 'CANCEL' ? 0 : $row->netto);
-            
-            $datatables->addColumn('bruto_formatted', fn($row) =>
+            $datatables->editColumn('bruto', fn($row) =>
                 'Rp. ' . number_format($row->status == 'CANCEL' ? 0 : $row->bruto, 0, ',', '.')
             );
-            $datatables->addColumn('discount_formatted', fn($row) =>
+            $datatables->editColumn('discount', fn($row) =>
                 'Rp. ' . number_format($row->status == 'CANCEL' ? 0 : $row->discount, 0, ',', '.')
             );
-            $datatables->addColumn('netto_formatted', fn($row) =>
+            $datatables->editColumn('netto', fn($row) =>
                 'Rp. ' . number_format($row->status == 'CANCEL' ? 0 : $row->netto, 0, ',', '.')
             );
 
@@ -187,7 +183,9 @@ class OrderProductsDataTable extends DataTable
             $btn .= '</ul></div>';
 
             $btn .= '<a class="btn btn-primary btn-sm" style="margin-right:10px;" href="'.route('order-products.show', $order->id).'" title="Detail '.$order->customer->name.'"><i class="fa fa-eye"></i></a>';
-            $btn .= '<button class="btn btn-danger btn-sm btn-delete" title="Delete '.$order->customer->name.'" data-toggle="modal" data-target="#modal-delete" data-order-id="'.$order->id.'" data-order-name="'.$order->customer->name.'"><i class="fa fa-trash"></i></button>';
+            if ($order->status != 'CANCEL') {
+                $btn .= '<button class="btn btn-warning btn-sm btn-cancel" title="Batalkan '.$order->customer->name.'" data-toggle="modal" data-target="#modal-cancel" data-order-id="'.$order->id.'" data-order-name="'.$order->customer->name.'"><i class="fa fa-ban"></i></button>';
+            }
             return $btn;
         });
 

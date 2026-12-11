@@ -162,6 +162,7 @@
 			<li class="treeview
 				{{ Request::segment(1) === 'config' ? 'active menu-open' : null }}
 				{{ Request::segment(1) === 'order-logs' ? 'active menu-open' : null }}
+				{{ Request::segment(1) === 'login-logs' ? 'active menu-open' : null }}
 				{{ Request::segment(1) === 'user' ? 'active menu-open' : null }}
 				{{ Request::segment(1) === 'role' ? 'active menu-open' : null }}
 				{{ Request::segment(1) === 'cities' ? 'active menu-open' : null }}
@@ -189,6 +190,11 @@
                         <li class="{{ Request::segment(1) === 'order-logs' ? 'active' : null }}">
                             <a href="{{ route('order.logs') }}" title="App Config">
                                 <i class="fa fa-file"></i> <span> Order Log</span>
+                            </a>
+                        </li>
+                        <li class="{{ Request::segment(1) === 'login-logs' ? 'active' : null }}">
+                            <a href="{{ route('login.logs') }}" title="Login Log">
+                                <i class="fa fa-sign-in"></i> <span> Login Log</span>
                             </a>
                         </li>
 					@endif

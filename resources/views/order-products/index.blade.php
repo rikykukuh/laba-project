@@ -166,24 +166,24 @@
         {{--        @endif --}}
     </div>
 
-    <div class="modal fade" id="modal-delete" role="dialog" data-keyboard="false" data-backdrop="static">
+    <div class="modal fade" id="modal-cancel" role="dialog" data-keyboard="false" data-backdrop="static">
         <div class="modal-dialog modal-sm">
             <!-- Modal content-->
             <div class="modal-content">
                 <div class="modal-header">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
-                    <h4 class="modal-title">Form Delete Order</h4>
+                    <h4 class="modal-title">Form Batalkan Order</h4>
                 </div>
-                <form method="POST" id="form-delete">
+                <form method="POST" id="form-cancel">
                     @csrf
                     @method('DELETE')
-                    <input type="hidden" name="order_id" id="order_id">
+                    <input type="hidden" name="order_id" id="cancel_order_id">
                     <div class="modal-body">
-                        Apakah Anda yakin ingin MENGHAPUS pesanan <strong id="order-name"></strong>?
+                        Apakah Anda yakin ingin MEMBATALKAN pesanan <strong id="cancel_order_name"></strong>?
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-default margin-r-5" data-dismiss="modal">Tutup</button>
-                        <button type="submit" class="btn btn-danger margin-r-5">Delete</button>
+                        <button type="submit" class="btn btn-warning margin-r-5">Batalkan</button>
                     </div>
                 </form>
             </div>
@@ -216,13 +216,13 @@
             // Panggil DataTable lagi setelah menambahkan elemen footer
             $('#table-order').DataTable().draw();
 
-            $('#table-order').on('click', '.btn-delete', function(e) {
+            $('#table-order').on('click', '.btn-cancel', function(e) {
                 const order_id = $(this).data('order-id');
                 const order_name = $(this).data('order-name');
                 const url = "{{ route('order-products.index') }}/" + order_id;
-                $('#order_id').val(order_id);
-                $('#order-name').text(order_name);
-                $('#form-delete').attr('action', url)
+                $('#cancel_order_id').val(order_id);
+                $('#cancel_order_name').text(order_name);
+                $('#form-cancel').attr('action', url)
             });
 
             // $('#modal-delete').on('hidden.bs.modal', function(e) {
